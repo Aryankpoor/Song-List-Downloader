@@ -12,3 +12,5 @@ dist/
 *.opus
 *.webm
 .env
+.dist/
+.build/
