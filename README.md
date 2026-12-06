@@ -1,0 +1,201 @@
+<div align="center">
+
+# TrackHarbor
+
+**Turn a track spreadsheet into a local audio library.**
+
+[![Platform · Windows x64](https://img.shields.io/badge/Windows-x64-151515?style=flat-square&labelColor=242424&logoColor=36DF81)](#get-trackharbor)
+[![Build · Portable EXE](https://img.shields.io/badge/Build-portable_EXE-36DF81?style=flat-square&labelColor=242424)](#build-the-portable-exe)
+[![Import · CSV and Excel](https://img.shields.io/badge/Import-CSV_%2B_XLSX-36DF81?style=flat-square&labelColor=242424)](#supported-spreadsheets)
+[![Source · Python 3.14](https://img.shields.io/badge/Python-3.14-36DF81?style=flat-square&labelColor=242424&logo=python&logoColor=36DF81)](#run-from-source)
+
+[Get the app](#get-trackharbor) · [Visual walkthrough](#visual-walkthrough) · [Troubleshooting](#troubleshooting) · [Developer guide](#developer-guide) · [Publish a release](#publish-a-github-release)
+
+</div>
+
+TrackHarbor opens a CSV or Excel track list, looks for the same recordings on YouTube, and saves audio to a folder you choose. It shows search and download progress and keeps failed or ambiguous tracks in a review panel. The Windows interface uses a near-black background and green accents.
+
+## Get TrackHarbor
+
+1. On the GitHub repository page, open **Releases** and expand **Assets** on the release you want.
+2. Download **`TrackHarbor.exe`** and open it from any folder. If you built it yourself, open `dist\windows\TrackHarbor.exe`.
+3. Have your spreadsheet and an internet connection ready. The executable bundles Python, Node.js, and FFmpeg. The laptop or PC running it can use those bundled copies.
+
+> [!NOTE]
+> If the repository has no release yet, use [Build the portable EXE](#build-the-portable-exe). The executable is uploaded separately as a release asset.
+
+## Visual walkthrough
+
+The screenshots use [a synthetic track list](examples/sample_tracks.csv) and illustrative search and download results. The sample demonstrates spreadsheet structure.
+
+### 1. Open a spreadsheet
+
+Click **Open file**, then pick a `.csv` or `.xlsx` from wherever you saved it. For a workbook with several sheets, use the worksheet dropdown to choose the track list. Check the imported track count at the top right.
+
+![TrackHarbor ready to import, with Open file in the Batch setup panel and the track count in the header](docs/screenshots/01-open-file.png)
+
+### 2. Check the column mapping
+
+TrackHarbor recognizes common headers such as `Track Name` and `Artist Name(s)`. If your headings are different, click **Map columns**. Choose separate columns for **Title** and **Artist**, select any available album and duration fields, then click **Apply columns**.
+
+![Map spreadsheet columns dialog with title, artist, album, and duration selected](docs/screenshots/02-map-columns.png)
+
+### 3. Choose quality and an output folder
+
+Select an audio option, click **Choose folder**, then click **Start batch**. You can also use the default `Music\TrackHarbor` folder under your Windows user profile.
+
+| Audio option | What it saves |
+| --- | --- |
+| **Best available** | The selected source audio in its original encoding. The file extension depends on the source. |
+| **MP3 · 320 kbps** | A high-bitrate MP3. This uses more space than the lower MP3 settings. |
+| **MP3 · 192 kbps** | An MP3 with a balance of file size and bitrate. |
+| **MP3 · 128 kbps** | A smaller MP3. |
+
+> [!TIP]
+> Choose **Best available** to preserve the source encoding. A higher MP3 bitrate cannot recover detail missing from the source.
+
+![Batch setup with a four-track CSV loaded, 192 kbps MP3 selected, and the output folder and Start batch button visible](docs/screenshots/03-quality-and-folder.png)
+
+### 4. Follow the search
+
+The **Searching YouTube** counter covers the rows in the batch. The line underneath shows the track being checked. TrackHarbor compares candidates using signals such as title, artist, runtime, version, and release metadata.
+
+![Progress panel showing Searching YouTube, track 3 of 4](docs/screenshots/04-searching.png)
+
+### 5. Follow downloads or pause the batch
+
+Once search finishes, **Downloading** counts the matched rows queued for download. The second progress bar shows the current file when its size is known. Use **Pause** to stop and save your place. A search or download already in progress can take time to stop.
+
+To resume after closing the app, reopen the same track list and select the same quality and output folder. Click **Resume batch**. TrackHarbor skips completed files it can still find.
+
+![Download progress for the second matched track, with separate batch and current-file bars](docs/screenshots/05-downloading.png)
+
+### 6. Review anything that needs attention
+
+Select a row in **Needs attention** to see what happened. Use **Filter tracks** to narrow the list. **Open candidate** opens the selected YouTube result for comparison. **Download candidate** uses that result when you choose it. **Retry row** repeats a failed search or retries a previously selected download. Click **Open output folder** to see the files that were saved.
+
+![Finished batch with two downloaded tracks and two unresolved rows, including a selected candidate with its matching evidence](docs/screenshots/06-needs-attention.png)
+
+| Status | What you can do |
+| --- | --- |
+| **Review match** | Compare the candidate links, check the artist, version, and length, then choose the right recording if you can confirm it. |
+| **No match** | Verify the spreadsheet’s spelling and credits. Add album and duration if available, then try again. |
+| **Missing metadata** | Make sure the row has both a title and an artist and that the two columns are mapped correctly. |
+| **Search failed** | Check your connection, read the row details, and retry. |
+| **Download failed** | Read the row details and retry if the issue is temporary. If the source is unavailable, check the other candidates. |
+
+## Supported spreadsheets
+
+Use a header row followed by one track per row. **Title** and **artist** are required for matching. **Album** and **duration** help distinguish versions. A header like `Duration (ms)` means milliseconds. A plain numeric `Duration` means seconds, and `mm:ss` also works.
+
+The [example CSV](examples/sample_tracks.csv) is safe to include in a repository. You can also open `Liked_Songs.csv` exported by [Exportify](https://github.com/watsonbox/exportify). Exportify handles the Spotify sign-in and file export. TrackHarbor starts from the file you choose. If you share your own export, remove `Added By` to avoid publishing your Spotify account identifier. `Added At` reveals when you added the tracks. Both columns are optional.
+
+<details>
+<summary>How matching, privacy, and resume work</summary>
+
+- TrackHarbor sends the title and artist, and sometimes the album, to YouTube as search terms. It parses the spreadsheet locally.
+- Runtime, official or label audio, and release metadata help rank candidates. A known version or release conflict can prevent an automatic match. Close results are left for review. An ISRC is useful when the candidate metadata includes the same recording code.
+- Local checkpoints in `%LOCALAPPDATA%\TrackHarbor\sessions` store track candidates, statuses, and output paths. A checkpoint is identified by the parsed rows, chosen quality, and destination. Changes to those inputs can start a separate batch.
+- Use TrackHarbor with audio you’re authorized to download. YouTube availability and supported formats may vary by video, region, and time. [YouTube Terms of Service](https://www.youtube.com/t/terms)
+
+</details>
+
+## Troubleshooting
+
+<details>
+<summary>My file opens but I cannot start a batch</summary>
+
+Select the correct worksheet, then use **Map columns** to assign both **Title** and **Artist**. Verify that the first populated row contains column headers. If you have a legacy `.xls` workbook, save a copy as `.xlsx` or `.csv`.
+
+</details>
+
+<details>
+<summary>A YouTube video plays in the browser but the app reports a failure</summary>
+
+Read the row’s failure details. The video may have access restrictions, lack a usable audio format, or be affected by a temporary YouTube or network error. Retry the row or inspect the other candidates. If many unrelated tracks fail together, check for a newer TrackHarbor release or reproduce the issue from source before changing the downloader dependency.
+
+</details>
+
+<details>
+<summary>Resume starts a fresh batch or audio is missing</summary>
+
+Compare the spreadsheet rows and column mapping, destination folder, and quality with the original batch. A change can select a different checkpoint. Use **Open output folder** to confirm the location. If the app cannot write there, choose a folder under your own Windows user profile.
+
+</details>
+
+## Developer guide
+
+### Run from source
+
+Install **Python 3.14 with Tkinter** and **Node.js 24** on Windows. Make sure `python` and `node` are on `PATH`. Open PowerShell at the project root and run:
+
+```powershell
+python --version
+node --version
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe app.py
+```
+
+You can also pass a spreadsheet path at launch:
+
+```powershell
+.\.venv\Scripts\python.exe app.py .\examples\sample_tracks.csv
+```
+
+### How the code fits together
+
+```mermaid
+flowchart LR
+    A[CSV or Excel] --> B[Read and map columns]
+    B --> C[Search YouTube with yt-dlp]
+    C --> D[Rank candidates]
+    D -->|Strong match| E[Download source audio]
+    E -->|MP3 or audio extraction needed| F[Process with FFmpeg]
+    E -->|Source encoding| G[Save to output folder]
+    F --> G
+    D -->|Ambiguous or missing| H[Needs attention]
+    E -->|Download failed| H
+    H -->|Candidate approved| E
+    H -->|Search retried| C
+```
+
+| File or folder | Role | Where to make changes |
+| --- | --- | --- |
+| [`app.py`](app.py) | Executable entry point. Calls the desktop UI. | Change startup wiring here. See `main()` in `ui.py` for workbook arguments. |
+| [`trackharbor/__init__.py`](trackharbor/__init__.py) | Declares the Python package. | Leave app behavior in the modules below. |
+| [`trackharbor/ui.py`](trackharbor/ui.py) | Tkinter window, file picker, column mapping dialog, progress and results, and worker-to-UI event handling. | Edit the color constants and `App.setup_styles()` for the theme, `App.build()` for layout, and `App.pump()` for how progress and results appear. |
+| [`trackharbor/library.py`](trackharbor/library.py) | Reads imports and normalizes metadata into `Track` records. Scores YouTube candidates. | Edit `FIELDS` for header aliases, `read_sheet()` and `duration_seconds()` for parsing, and `MARKERS`, `rank_candidates()`, and `best_match()` for match rules. |
+| [`trackharbor/jobs.py`](trackharbor/jobs.py) | Runs search and downloads, calls FFmpeg, and saves resumable state. | Edit `Service.search()` for queries, `QUALITY` and `Service.download()` for format options, and `run_batch()` or `Checkpoint` for retries and state. |
+| [`requirements.txt`](requirements.txt) | Pins the Python packages used at runtime. | Update dependencies here, then retest live search, conversion, and packaging. |
+| [`build.ps1`](build.ps1) | Stages FFmpeg and packages the app, Node.js, and supporting files with PyInstaller. | Edit this script to change the executable name, output path, or bundled dependencies. |
+| [`.gitignore`](.gitignore) | Excludes environments, build products, and local media or spreadsheets. | Add a targeted exception for a sanitized fixture if you need another sample. |
+| [`README.md`](README.md), [`docs/screenshots/`](docs/screenshots/), [`examples/sample_tracks.csv`](examples/sample_tracks.csv) | User guide, app screenshots, and a synthetic import fixture. | Update these when controls, import behavior, or setup steps change. |
+
+### What to verify after an edit
+
+1. Open the sample CSV and confirm that the track count and automatic column mapping are correct. Check an `.xlsx` file and try remapping a file with unfamiliar headers.
+2. If you change matching, compare a known recording with a live version, a remix, and a close match from a different release. Verify that uncertain results appear in **Needs attention**.
+3. If you change downloads, test **Best available** and an MP3 preset on a small set of tracks you’re authorized to save. Open the output files and check the chosen folder, file type, and playback.
+4. Pause and resume with the same settings. Confirm that completed files aren’t re-downloaded and that a failed row can be retried without rerunning the full list.
+5. If you change a dependency or the build, open the packaged executable on Windows and repeat an import and a small batch. A clean Windows test machine can confirm that external Python, Node.js, and FFmpeg installations are unnecessary at runtime.
+
+## Build the portable EXE
+
+Close any running copy before rebuilding. After completing [Run from source](#run-from-source), run:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install pyinstaller==6.22.3
+.\build.ps1 -Python .\.venv\Scripts\python.exe
+Get-Item .\dist\windows\TrackHarbor.exe
+```
+
+The executable is **`dist\windows\TrackHarbor.exe`**. The script collects the installed `yt-dlp` dependencies, your `node.exe`, and the FFmpeg binary supplied by the `imageio-ffmpeg` Windows wheel. `build/`, `dist/`, and the generated `.spec` file are local build outputs.
+
+## Publish a GitHub Release
+
+1. Put `app.py`, `trackharbor/`, `build.ps1`, `requirements.txt`, `README.md`, `.gitignore`, `docs/`, and `examples/` in the root of the GitHub repository. Commit and push the source. Keep private spreadsheets, downloaded audio, and generated build folders local.
+2. Build and test `dist\windows\TrackHarbor.exe`. Review the release’s dependency licenses and prepare the required notices and corresponding source for the exact versions distributed. Record which Node.js and FFmpeg builds were bundled. [Node.js license](https://github.com/nodejs/node/blob/main/LICENSE) · [yt-dlp notices](https://github.com/yt-dlp/yt-dlp/blob/master/THIRD_PARTY_LICENSES.txt) · [FFmpeg distribution guidance](https://ffmpeg.org/legal.html)
+3. On GitHub, open **Releases → Draft a new release**. Create a version tag, such as `v0.1.0`, and select the commit used for the build.
+4. Write the release notes and attach **`TrackHarbor.exe`** with the applicable notices and source assets. Review the draft, then choose **Publish release**. [GitHub release instructions](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
+5. Open the release page and verify that the executable is listed under **Assets**. You can link to that page from the repository once the release is live.
