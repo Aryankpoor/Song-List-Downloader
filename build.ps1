@@ -19,7 +19,7 @@ try {
     Copy-Item -LiteralPath $ffmpeg -Destination $bundledFfmpeg -Force
 
     $bundleOptions = @(
-        '--noconfirm', '--onefile', '--windowed', '--name', 'TrackHarbor', '--distpath', 'dist/windows',
+        '--noconfirm', '--onefile', '--windowed', '--name', 'Downloader', '--distpath', 'dist/windows',
         '--collect-all', 'yt_dlp', '--collect-all', 'yt_dlp_ejs',
         '--collect-data', 'certifi', '--hidden-import', 'openpyxl',
         '--exclude-module', 'imageio_ffmpeg', '--exclude-module', 'numpy', '--exclude-module', 'PIL',

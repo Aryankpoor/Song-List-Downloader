@@ -1,26 +1,26 @@
 <div align="center">
 
-# TrackHarbor
+# Song List Downloader
 
 **Turn a track spreadsheet into a local audio library.**
 
-[![Platform · Windows x64](https://img.shields.io/badge/Windows-x64-151515?style=flat-square&labelColor=242424&logoColor=36DF81)](#get-trackharbor)
+[![Platform · Windows x64](https://img.shields.io/badge/Windows-x64-151515?style=flat-square&labelColor=242424&logoColor=36DF81)](#get-the-app)
 [![Build · Portable EXE](https://img.shields.io/badge/Build-portable_EXE-36DF81?style=flat-square&labelColor=242424)](#build-the-portable-exe)
 [![Import · CSV and Excel](https://img.shields.io/badge/Import-CSV_%2B_XLSX-36DF81?style=flat-square&labelColor=242424)](#supported-spreadsheets)
 [![Source · Python 3.14](https://img.shields.io/badge/Python-3.14-36DF81?style=flat-square&labelColor=242424&logo=python&logoColor=36DF81)](#run-from-source)
 
-[Get the app](#get-trackharbor) · [Visual walkthrough](#visual-walkthrough) · [Troubleshooting](#troubleshooting) · [Developer guide](#developer-guide) · [Publish a release](#publish-a-github-release)
+[Get the app](#get-the-app) · [Visual walkthrough](#visual-walkthrough) · [Troubleshooting](#troubleshooting) · [Developer guide](#developer-guide) · [Publish a release](#publish-a-github-release)
 
 </div>
 
-TrackHarbor opens a CSV or Excel track list, looks for the same recordings on YouTube, and saves audio to a folder you choose. It shows search and download progress and keeps failed or ambiguous tracks in a review panel. The Windows interface uses a near-black background and green accents.
+Spotify Song Downloader opens a CSV or Excel track list, looks for the same recordings on YouTube, and saves audio to a folder you choose. It shows search and download progress and keeps failed or ambiguous tracks in a review panel. The Windows interface uses a near-black background and green accents.
 
 ```You can download excel sheet like this from Exportify or any other tool. It downloads information about all your liked songs or selected playlist in a .csv format. You can use that file to generate a csv file. This guide uses the very same file format.```
 
-## Get TrackHarbor
+## Get the app
 
 1. On the GitHub repository page, open **Releases** and expand **Assets** on the release you want.
-2. Download **`TrackHarbor.exe`** and open it from any folder. If you built it yourself, open `dist\windows\TrackHarbor.exe`.
+2. Download **`Downloader.exe`** and open it from any folder. If you built it yourself, open `dist\windows\Downloader.exe`.
 3. Have your spreadsheet and an internet connection ready. The executable bundles Python, Node.js, and FFmpeg. The laptop or PC running it can use those bundled copies.
 
 > [!NOTE]
@@ -28,23 +28,23 @@ TrackHarbor opens a CSV or Excel track list, looks for the same recordings on Yo
 
 ## Visual walkthrough
 
-The screenshots use [a synthetic track list](examples/sample_tracks.csv) and illustrative search and download results. The sample demonstrates spreadsheet structure.
+The screenshots use [a synthetic track list](examples/sample_tracks.csv) and illustrative search and download results. The sample demonstrates spreadsheet structure. The walkthrough images are from an earlier build and show the previous app branding.
 
 ### 1. Open a spreadsheet
 
 Click **Open file**, then pick a `.csv` or `.xlsx` from wherever you saved it. For a workbook with several sheets, use the worksheet dropdown to choose the track list. Check the imported track count at the top right.
 
-![TrackHarbor ready to import, with Open file in the Batch setup panel and the track count in the header](docs/screenshots/01-open-file.png)
+![Spotify Song Downloader ready to import, with Open file in the Batch setup panel and the track count in the header](docs/screenshots/01-open-file.png)
 
 ### 2. Check the column mapping
 
-TrackHarbor recognizes common headers such as `Track Name` and `Artist Name(s)`. If your headings are different, click **Map columns**. Choose separate columns for **Title** and **Artist**, select any available album and duration fields, then click **Apply columns**.
+Spotify Song Downloader recognizes common headers such as `Track Name` and `Artist Name(s)`. If your headings are different, click **Map columns**. Choose separate columns for **Title** and **Artist**, select any available album and duration fields, then click **Apply columns**.
 
 ![Map spreadsheet columns dialog with title, artist, album, and duration selected](docs/screenshots/02-map-columns.png)
 
 ### 3. Choose quality and an output folder
 
-Select an audio option, click **Choose folder**, then click **Start batch**. You can also use the default `Music\TrackHarbor` folder under your Windows user profile.
+Select an audio option, click **Choose folder**, then click **Start batch**. You can also use the default `Music\Downloaded-list` folder under your Windows user profile.
 
 | Audio option | What it saves |
 | --- | --- |
@@ -60,7 +60,7 @@ Select an audio option, click **Choose folder**, then click **Start batch**. You
 
 ### 4. Follow the search
 
-The **Searching YouTube** counter covers the rows in the batch. The line underneath shows the track being checked. TrackHarbor compares candidates using signals such as title, artist, runtime, version, and release metadata.
+The **Searching YouTube** counter covers the rows in the batch. The line underneath shows the track being checked. Spotify Song Downloader compares candidates using signals such as title, artist, runtime, version, and release metadata.
 
 ![Progress panel showing Searching YouTube, track 3 of 4](docs/screenshots/04-searching.png)
 
@@ -68,7 +68,7 @@ The **Searching YouTube** counter covers the rows in the batch. The line underne
 
 Once search finishes, **Downloading** counts the matched rows queued for download. The second progress bar shows the current file when its size is known. Use **Pause** to stop and save your place. A search or download already in progress can take time to stop.
 
-To resume after closing the app, reopen the same track list and select the same quality and output folder. Click **Resume batch**. TrackHarbor skips completed files it can still find.
+To resume after closing the app, reopen the same track list and select the same quality and output folder. Click **Resume batch**. Spotify Song Downloader skips completed files it can still find.
 
 ![Download progress for the second matched track, with separate batch and current-file bars](docs/screenshots/05-downloading.png)
 
@@ -90,15 +90,15 @@ Select a row in **Needs attention** to see what happened. Use **Filter tracks** 
 
 Use a header row followed by one track per row. **Title** and **artist** are required for matching. **Album** and **duration** help distinguish versions. A header like `Duration (ms)` means milliseconds. A plain numeric `Duration` means seconds, and `mm:ss` also works.
 
-The [example CSV](examples/sample_tracks.csv) is safe to include in a repository. You can also open `Liked_Songs.csv` exported by [Exportify](https://github.com/watsonbox/exportify). Exportify handles the Spotify sign-in and file export. TrackHarbor starts from the file you choose. If you share your own export, remove `Added By` to avoid publishing your Spotify account identifier. `Added At` reveals when you added the tracks. Both columns are optional.
+The [example CSV](examples/sample_tracks.csv) is safe to include in a repository. You can also open `Liked_Songs.csv` exported by [Exportify](https://github.com/watsonbox/exportify). Exportify handles the Spotify sign-in and file export. Spotify Song Downloader starts from the file you choose. If you share your own export, remove `Added By` to avoid publishing your Spotify account identifier. `Added At` reveals when you added the tracks. Both columns are optional.
 
 <details>
 <summary>How matching, privacy, and resume work</summary>
 
-- TrackHarbor sends the title and artist, and sometimes the album, to YouTube as search terms. It parses the spreadsheet locally.
+- Spotify Song Downloader sends the title and artist, and sometimes the album, to YouTube as search terms. It parses the spreadsheet locally.
 - Runtime, official or label audio, and release metadata help rank candidates. A known version or release conflict can prevent an automatic match. Close results are left for review. An ISRC is useful when the candidate metadata includes the same recording code.
-- Local checkpoints in `%LOCALAPPDATA%\TrackHarbor\sessions` store track candidates, statuses, and output paths. A checkpoint is identified by the parsed rows, chosen quality, and destination. Changes to those inputs can start a separate batch.
-- Use TrackHarbor with audio you’re authorized to download. YouTube availability and supported formats may vary by video, region, and time. [YouTube Terms of Service](https://www.youtube.com/t/terms)
+- Local checkpoints in `%LOCALAPPDATA%\Downloader\sessions` store track candidates, statuses, and output paths. A checkpoint is identified by the parsed rows, chosen quality, and destination. Changes to those inputs can start a separate batch.
+- Use Spotify Song Downloader with audio you’re authorized to download. YouTube availability and supported formats may vary by video, region, and time. [YouTube Terms of Service](https://www.youtube.com/t/terms)
 
 </details>
 
@@ -114,7 +114,7 @@ Select the correct worksheet, then use **Map columns** to assign both **Title** 
 <details>
 <summary>A YouTube video plays in the browser but the app reports a failure</summary>
 
-Read the row’s failure details. The video may have access restrictions, lack a usable audio format, or be affected by a temporary YouTube or network error. Retry the row or inspect the other candidates. If many unrelated tracks fail together, check for a newer TrackHarbor release or reproduce the issue from source before changing the downloader dependency.
+Read the row’s failure details. The video may have access restrictions, lack a usable audio format, or be affected by a temporary YouTube or network error. Retry the row or inspect the other candidates. If many unrelated tracks fail together, check for a newer Spotify Song Downloader release or reproduce the issue from source before changing the downloader dependency.
 
 </details>
 
@@ -165,10 +165,10 @@ flowchart LR
 | File or folder | Role | Where to make changes |
 | --- | --- | --- |
 | [`app.py`](app.py) | Executable entry point. Calls the desktop UI. | Change startup wiring here. See `main()` in `ui.py` for workbook arguments. |
-| [`trackharbor/__init__.py`](trackharbor/__init__.py) | Declares the Python package. | Leave app behavior in the modules below. |
-| [`trackharbor/ui.py`](trackharbor/ui.py) | Tkinter window, file picker, column mapping dialog, progress and results, and worker-to-UI event handling. | Edit the color constants and `App.setup_styles()` for the theme, `App.build()` for layout, and `App.pump()` for how progress and results appear. |
-| [`trackharbor/library.py`](trackharbor/library.py) | Reads imports and normalizes metadata into `Track` records. Scores YouTube candidates. | Edit `FIELDS` for header aliases, `read_sheet()` and `duration_seconds()` for parsing, and `MARKERS`, `rank_candidates()`, and `best_match()` for match rules. |
-| [`trackharbor/jobs.py`](trackharbor/jobs.py) | Runs search and downloads, calls FFmpeg, and saves resumable state. | Edit `Service.search()` for queries, `QUALITY` and `Service.download()` for format options, and `run_batch()` or `Checkpoint` for retries and state. |
+| [`downloader/__init__.py`](downloader/__init__.py) | Declares the Python package. | Leave app behavior in the modules below. |
+| [`downloader/ui.py`](downloader/ui.py) | Tkinter window, file picker, column mapping dialog, progress and results, and worker-to-UI event handling. | Edit the color constants and `App.setup_styles()` for the theme, `App.build()` for layout, `style_title_bar()` for the Windows caption, and `App.pump()` for progress and results. |
+| [`downloader/library.py`](downloader/library.py) | Reads imports and normalizes metadata into `Track` records. Scores YouTube candidates. | Edit `FIELDS` for header aliases, `read_sheet()` and `duration_seconds()` for parsing, and `MARKERS`, `rank_candidates()`, and `best_match()` for match rules. |
+| [`downloader/jobs.py`](downloader/jobs.py) | Runs search and downloads, calls FFmpeg, and saves resumable state. | Edit `Service.search()` for queries, `QUALITY` and `Service.download()` for format options, and `run_batch()` or `Checkpoint` for retries and state. |
 | [`requirements.txt`](requirements.txt) | Pins the Python packages used at runtime. | Update dependencies here, then retest live search, conversion, and packaging. |
 | [`build.ps1`](build.ps1) | Stages FFmpeg and packages the app, Node.js, and supporting files with PyInstaller. | Edit this script to change the executable name, output path, or bundled dependencies. |
 | [`.gitignore`](.gitignore) | Excludes environments, build products, and local media or spreadsheets. | Add a targeted exception for a sanitized fixture if you need another sample. |
@@ -188,16 +188,16 @@ Close any running copy before rebuilding. After completing [Run from source](#ru
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller==6.22.3
-.\build.ps1 -Python .\.venv\Scripts\python.exe
-Get-Item .\dist\windows\TrackHarbor.exe
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\build.ps1" -Python ".\.venv\Scripts\python.exe"
+Get-Item .\dist\windows\Downloader.exe
 ```
 
-The executable is **`dist\windows\TrackHarbor.exe`**. The script collects the installed `yt-dlp` dependencies, your `node.exe`, and the FFmpeg binary supplied by the `imageio-ffmpeg` Windows wheel. `build/`, `dist/`, and the generated `.spec` file are local build outputs.
+The executable is **`dist\windows\Downloader.exe`**. The script collects the installed `yt-dlp` dependencies, your `node.exe`, and the FFmpeg binary supplied by the `imageio-ffmpeg` Windows wheel. `build/`, `dist/`, and the generated `.spec` file are local build outputs.
 
 ## Publish a GitHub Release
 
-1. Put `app.py`, `trackharbor/`, `build.ps1`, `requirements.txt`, `README.md`, `.gitignore`, `docs/`, and `examples/` in the root of the GitHub repository. Commit and push the source. Keep private spreadsheets, downloaded audio, and generated build folders local.
-2. Build and test `dist\windows\TrackHarbor.exe`. Review the release’s dependency licenses and prepare the required notices and corresponding source for the exact versions distributed. Record which Node.js and FFmpeg builds were bundled. [Node.js license](https://github.com/nodejs/node/blob/main/LICENSE) · [yt-dlp notices](https://github.com/yt-dlp/yt-dlp/blob/master/THIRD_PARTY_LICENSES.txt) · [FFmpeg distribution guidance](https://ffmpeg.org/legal.html)
+1. Put `app.py`, `downloader/`, `build.ps1`, `requirements.txt`, `README.md`, `.gitignore`, `docs/`, and `examples/` in the root of the GitHub repository. Commit and push the source. Keep private spreadsheets, downloaded audio, and generated build folders local.
+2. Build and test `dist\windows\Downloader.exe`. Review the release’s dependency licenses and prepare the required notices and corresponding source for the exact versions distributed. Record which Node.js and FFmpeg builds were bundled. [Node.js license](https://github.com/nodejs/node/blob/main/LICENSE) · [yt-dlp notices](https://github.com/yt-dlp/yt-dlp/blob/master/THIRD_PARTY_LICENSES.txt) · [FFmpeg distribution guidance](https://ffmpeg.org/legal.html)
 3. On GitHub, open **Releases → Draft a new release**. Create a version tag, such as `v0.1.0`, and select the commit used for the build.
-4. Write the release notes and attach **`TrackHarbor.exe`** with the applicable notices and source assets. Review the draft, then choose **Publish release**. [GitHub release instructions](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
+4. Write the release notes and attach **`Downloader.exe`** with the applicable notices and source assets. Review the draft, then choose **Publish release**. [GitHub release instructions](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
 5. Open the release page and verify that the executable is listed under **Assets**. You can link to that page from the repository once the release is live.

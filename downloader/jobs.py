@@ -47,7 +47,7 @@ def job_key(tracks, destination, quality):
 
 class Checkpoint:
     def __init__(self, key, state_dir=None):
-        base = state_dir or Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "TrackHarbor" / "sessions"
+        base = state_dir or Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "Downloader" / "sessions"
         self.path = base / f"{key}.json"
 
     def load(self):
@@ -73,7 +73,7 @@ class Checkpoint:
             try:
                 msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
             except OSError as exc:
-                raise RuntimeError("This batch is already open in another TrackHarbor window.") from exc
+                raise RuntimeError("This batch is already open in another Downloader window.") from exc
             try:
                 yield
             finally:
@@ -181,7 +181,7 @@ class Service:
                 progress(min(done / total, 1) if total else None, "Receiving audio")
 
         folder.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix=".trackharbor-", dir=folder) as temporary:
+        with tempfile.TemporaryDirectory(prefix=".Downloader-", dir=folder) as temporary:
             staging = Path(temporary)
             with self.extractor(
                 format="bestaudio/best", paths={"home": str(staging)},

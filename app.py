@@ -1,4 +1,4 @@
-from trackharbor.ui import main
+from downloader.ui import main
 
 
 if __name__ == "__main__":

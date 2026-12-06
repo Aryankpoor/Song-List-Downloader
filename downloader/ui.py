@@ -29,7 +29,7 @@ FONT = "Segoe UI"
 class App:
     def __init__(self, root):
         self.root = root
-        self.root.title("TrackHarbor")
+        self.root.title("Spotify Song Downloader")
         self.root.geometry("1130x715")
         self.root.minsize(950, 650)
         self.root.configure(bg=BLACK)
@@ -49,7 +49,7 @@ class App:
         self.tab = tk.StringVar()
         self.quality = tk.StringVar(value=next(iter(QUALITY)))
         self.file_text = tk.StringVar(value="CSV or Excel (.xlsx)")
-        self.folder = Path.home() / "Music" / "TrackHarbor"
+        self.folder = Path.home() / "Music" / "Downloaded-list"
         self.folder_text = tk.StringVar(value=str(self.folder))
         self.status = tk.StringVar(value="Ready to import")
         self.current = tk.StringVar(value="Choose a spreadsheet to start a batch.")
@@ -105,7 +105,7 @@ class App:
         header = tk.Frame(page, bg=BLACK)
         header.pack(fill="x", pady=(0, 16))
         tk.Frame(header, bg=GREEN, width=5, height=36).pack(side="left", padx=(0, 12))
-        self.label(header, "TrackHarbor", 25, bold=True).pack(side="left")
+        self.label(header, "Spotify Song Downloader", 25, bold=True).pack(side="left")
         self.label(header, variable=self.counts, color=MUTED).pack(side="right", padx=(12, 0))
 
         body = tk.Frame(page, bg=BLACK)
@@ -430,7 +430,7 @@ class App:
             else:
                 emit("finished", "Batch complete")
 
-        threading.Thread(target=worker, name="trackharbor-batch", daemon=True).start()
+        threading.Thread(target=worker, name="downloader-batch", daemon=True).start()
 
     def pause(self):
         self.stop.set()
