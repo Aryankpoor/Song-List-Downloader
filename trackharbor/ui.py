@@ -493,26 +493,52 @@ class App:
         self.root.after(80, self.pump)
 
 
-def dark_title_bar(root):
+def style_title_bar(window):
     if os.name != "nt":
         return
+
     import ctypes
     from ctypes import wintypes
 
-    parent = ctypes.windll.user32.GetParent
-    parent.argtypes = [wintypes.HWND]
-    parent.restype = wintypes.HWND
-    set_attribute = ctypes.windll.dwmapi.DwmSetWindowAttribute
-    set_attribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
-    enabled = wintypes.BOOL(True)
-    window = parent(root.winfo_id()) or root.winfo_id()
-    set_attribute(window, 20, ctypes.byref(enabled), ctypes.sizeof(enabled))
+    # A transparent icon prevents Windows from showing Tk's default feather.
+    window.caption_icon = tk.PhotoImage(master=window, width=32, height=32)
+    window.iconphoto(False, window.caption_icon)
+
+    def apply():
+        if not window.winfo_exists():
+            return
+
+        get_ancestor = ctypes.windll.user32.GetAncestor
+        get_ancestor.argtypes = [wintypes.HWND, wintypes.UINT]
+        get_ancestor.restype = wintypes.HWND
+        hwnd = get_ancestor(window.winfo_id(), 2)
+
+        set_attribute = ctypes.windll.dwmapi.DwmSetWindowAttribute
+        set_attribute.argtypes = [
+            wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD
+        ]
+        for attribute, value in (
+            (20, wintypes.BOOL(True)),       # Dark mode
+            (35, wintypes.DWORD(0x000000)),  # Black title bar
+            (36, wintypes.DWORD(0xF3F4F3)),  # Light title text
+        ):
+            set_attribute(hwnd, attribute, ctypes.byref(value), ctypes.sizeof(value))
+
+        refresh = ctypes.windll.user32.SetWindowPos
+        refresh.argtypes = [wintypes.HWND, wintypes.HWND, *([ctypes.c_int] * 4), wintypes.UINT]
+        refresh(hwnd, None, 0, 0, 0, 0, 0x0037)
+
+    def on_map(event):
+        if event.widget == window:
+            window.after_idle(apply)
+
+    window.bind("<Map>", on_map, add="+")
 
 
 def main():
     root = tk.Tk()
     app = App(root)
-    root.after_idle(lambda: dark_title_bar(root))
+    style_title_bar(root)
     if len(sys.argv) > 1:
         root.after_idle(lambda: app.open_file(Path(sys.argv[1])))
     root.mainloop()

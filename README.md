@@ -15,6 +15,8 @@
 
 TrackHarbor opens a CSV or Excel track list, looks for the same recordings on YouTube, and saves audio to a folder you choose. It shows search and download progress and keeps failed or ambiguous tracks in a review panel. The Windows interface uses a near-black background and green accents.
 
+```You can download excel sheet like this from Exportify or any other tool. It downloads information about all your liked songs or selected playlist in a .csv format. You can use that file to generate a csv file. This guide uses the very same file format.```
+
 ## Get TrackHarbor
 
 1. On the GitHub repository page, open **Releases** and expand **Assets** on the release you want.
