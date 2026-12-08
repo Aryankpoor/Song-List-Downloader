@@ -10,7 +10,7 @@ import sys
 import tempfile
 import threading
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from .library import Candidate, best_match, rank_candidates, split_title
@@ -38,6 +38,12 @@ class Result:
     candidates: list[Candidate] = field(default_factory=list)
     selected: Candidate | None = None
     file: str = ""
+    preferred: Candidate | None = None
+
+
+def queued_candidates(results):
+    return {row: result.preferred for row, result in results.items()
+            if result.preferred is not None and result.status != "Downloaded"}
 
 
 def job_key(tracks, destination, quality):
@@ -57,6 +63,7 @@ class Checkpoint:
                 int(row): Result(
                     item["status"], item["reason"], [Candidate(**candidate) for candidate in item["candidates"]],
                     Candidate(**item["selected"]) if item["selected"] else None, item["file"],
+                    Candidate(**item["preferred"]) if item.get("preferred") else None,
                 )
                 for row, item in raw.items()
             }
@@ -90,6 +97,18 @@ class Checkpoint:
                 temporary.replace(self.path)
             finally:
                 temporary.unlink(missing_ok=True)
+
+    def set_preferred(self, row, candidate):
+        with self.lock():
+            results = self.load()
+            result = results.get(row)
+            if result is None or result.status in {"Downloaded", "Matched"}:
+                raise ValueError("This row has changed in another window. Reopen the batch to refresh it.")
+            if candidate is not None and candidate not in result.candidates:
+                raise ValueError("This candidate has changed in another window. Reopen the batch to refresh it.")
+            results[row] = replace(result, preferred=candidate)
+            self.save(results)
+            return results
 
 
 def executable(name):
@@ -244,6 +263,7 @@ def run_batch(tracks, folder, quality, checkpoint, results, notify, stop, retry=
     service = service or Service(stop)
     indexed = {track.row: track for track in tracks}
     rows = list(retry) if retry is not None else list(indexed)
+    requests = retry or {}
 
     def update(row, result):
         results[row] = result
@@ -253,14 +273,20 @@ def run_batch(tracks, folder, quality, checkpoint, results, notify, stop, retry=
     for number, row in enumerate(rows, 1):
         service.check()
         track = indexed[row]
-        notify("progress", ("Searching YouTube", number, len(rows), track.display, None, ""))
         old = results.get(row)
         if old and old.status == "Downloaded" and Path(old.file).is_file():
             continue
-        approved = retry.get(row) if retry is not None else None
+        approved = requests.get(row)
         if approved:
-            update(row, Result("Matched", candidates=old.candidates if old else [approved], selected=approved))
+            if old and old.preferred:
+                if old.preferred != approved:
+                    update(row, replace(old, preferred=approved))
+            else:
+                update(row, Result("Matched", candidates=old.candidates if old else [approved], selected=approved))
             continue
+        if old and old.preferred:
+            continue
+        notify("progress", ("Searching YouTube", number, len(rows), track.display, None, ""))
         if old and old.selected:
             continue
         if old and retry is None and old.status not in {"Search failed"}:
@@ -282,21 +308,22 @@ def run_batch(tracks, folder, quality, checkpoint, results, notify, stop, retry=
         else:
             update(row, Result("No match", "YouTube returned no usable video candidates."))
 
-    downloads = [row for row in rows if row in results and results[row].selected and (
+    downloads = [row for row in rows if row in results and (requests.get(row) or results[row].selected) and (
         results[row].status != "Downloaded" or not Path(results[row].file).is_file()
-    ) and (retry is not None or results[row].status != "Download failed")]
+    ) and (retry is not None or (results[row].status != "Download failed" and not results[row].preferred))]
     for number, row in enumerate(downloads, 1):
         service.check()
         track, result = indexed[row], results[row]
+        candidate = requests.get(row) or result.selected
 
         def progress(fraction, detail):
             notify("progress", ("Downloading", number, len(downloads), track.display, fraction, detail))
 
         progress(0, "Preparing audio")
         try:
-            path = service.download(track, result.selected, folder, quality, progress)
-            updated = Result("Downloaded", candidates=result.candidates, selected=result.selected, file=str(path))
+            path = service.download(track, candidate, folder, quality, progress)
+            updated = Result("Downloaded", candidates=result.candidates, selected=candidate, file=str(path))
         except Exception as exc:
             service.check()
-            updated = Result("Download failed", short_error(exc), result.candidates, result.selected)
+            updated = replace(result, status="Download failed", reason=short_error(exc), selected=candidate, file="")
         update(row, updated)

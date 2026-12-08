@@ -10,7 +10,7 @@ import webbrowser
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from .jobs import QUALITY, Cancelled, Checkpoint, job_key, run_batch, short_error
+from .jobs import QUALITY, Cancelled, Checkpoint, job_key, queued_candidates, run_batch, short_error
 from .library import FIELDS, read_sheet, sheet_names
 
 
@@ -199,11 +199,18 @@ class App:
         actions.grid(row=6, column=0, sticky="ew")
         self.preview_button = self.button(actions, "Open candidate", self.preview, enabled=False)
         self.preview_button.pack(side="left")
-        self.use_button = self.button(actions, "Download candidate", self.use_candidate, enabled=False)
+        self.prefer_button = self.button(actions, "Save choice", self.toggle_preference, enabled=False)
+        self.prefer_button.pack(side="left", padx=(6, 0))
+        self.use_button = self.button(actions, "Download now", self.use_candidate, enabled=False)
         self.use_button.pack(side="left", padx=(6, 0))
         self.retry_button = self.button(actions, "Retry row", self.retry, enabled=False)
         self.retry_button.pack(side="left", padx=(6, 0))
-        self.reveal_button = self.button(actions, "Open output folder", self.reveal_output)
+        queue_actions = tk.Frame(review, bg=PANEL)
+        queue_actions.grid(row=7, column=0, sticky="ew", pady=(8, 0))
+        self.queue_button = self.button(queue_actions, "Download queued (0)", self.download_queued,
+                                        primary=True, enabled=False)
+        self.queue_button.pack(side="left")
+        self.reveal_button = self.button(queue_actions, "Open output folder", self.reveal_output)
         self.reveal_button.pack(side="right", padx=(6, 0))
 
     def choose_file(self):
@@ -312,6 +319,7 @@ class App:
 
     def refresh_results(self):
         selected = self.selected_row()
+        scroll = self.table.yview()[0]
         existing = self.table.get_children()
         if existing:
             self.table.delete(*existing)
@@ -321,8 +329,12 @@ class App:
             if row not in self.indexed:
                 continue
             track = self.indexed[row]
-            if query in f"{track.display} {result.status} {result.reason}".casefold():
-                self.table.insert("", "end", iid=str(row), values=(track.display, result.status))
+            status = result.status
+            if result.preferred:
+                status = "Failed · Queued" if status == "Download failed" else "Queued"
+            if query in f"{track.display} {status} {result.status} {result.reason}".casefold():
+                self.table.insert("", "end", iid=str(row), values=(track.display, status))
+        self.table.yview_moveto(scroll)
         if selected and self.table.exists(str(selected)):
             self.table.selection_set(str(selected))
         downloaded = sum(result.status == "Downloaded" for result in self.results.values())
@@ -350,14 +362,19 @@ class App:
         self.candidate_box.configure(values=[f"{item.title}  ·  {item.channel}" for item in self.candidates],
                                      state="readonly" if self.candidates else "disabled")
         if self.candidates:
-            self.candidate_box.current(0)
+            preferred = result.preferred
+            index = next((i for i, candidate in enumerate(self.candidates) if candidate == preferred), 0)
+            self.candidate_box.current(index)
         else:
             self.candidate_box.set("")
         self.candidate_changed()
 
     def candidate_changed(self):
-        index = self.candidate_box.current()
-        self.evidence.configure(text=self.candidates[index].evidence if 0 <= index < len(self.candidates) else "")
+        candidate = self.current_candidate()
+        result = self.results.get(self.selected_row())
+        saved = bool(candidate and result and candidate == result.preferred)
+        self.evidence.configure(text=("Saved choice · " if saved else "") + (candidate.evidence if candidate else ""))
+        self.prefer_button.configure(text="Remove choice" if saved else "Save choice")
         self.controls()
 
     def controls(self):
@@ -370,24 +387,49 @@ class App:
         self.start_button.configure(state="normal" if idle and self.tracks else "disabled",
                                     text="Resume batch" if self.results else "Start batch")
         self.pause_button.configure(state="normal" if self.running and not self.stop.is_set() else "disabled")
-        self.preview_button.configure(state="normal" if self.candidates else "disabled")
-        self.use_button.configure(state="normal" if idle and self.candidates else "disabled")
+        candidate = self.current_candidate()
+        candidate_state = "normal" if idle and candidate else "disabled"
+        self.preview_button.configure(state="normal" if candidate else "disabled")
+        self.prefer_button.configure(state=candidate_state)
+        self.use_button.configure(state=candidate_state)
         self.retry_button.configure(state="normal" if idle and self.selected_row() else "disabled")
+        count = len(queued_candidates(self.results))
+        self.queue_button.configure(state="normal" if idle and count else "disabled",
+                                    text=f"Download queued ({count:,})")
+
+    def current_candidate(self):
+        index = self.candidate_box.current()
+        return self.candidates[index] if 0 <= index < len(self.candidates) else None
 
     def preview(self):
-        index = self.candidate_box.current()
-        if 0 <= index < len(self.candidates):
-            webbrowser.open(self.candidates[index].url)
+        candidate = self.current_candidate()
+        if candidate:
+            webbrowser.open(candidate.url)
+
+    def toggle_preference(self):
+        row, candidate = self.selected_row(), self.current_candidate()
+        if self.running or row is None or candidate is None:
+            return
+        preferred = None if candidate == self.results[row].preferred else candidate
+        try:
+            self.results = Checkpoint(self.session_key).set_preferred(row, preferred)
+        except (OSError, RuntimeError, ValueError) as exc:
+            messagebox.showerror("Could not save choice", short_error(exc), parent=self.root)
+            return
+        self.refresh_results()
+
+    def download_queued(self):
+        self.start(queued_only=True)
 
     def use_candidate(self):
-        index, row = self.candidate_box.current(), self.selected_row()
-        if row and 0 <= index < len(self.candidates):
-            self.start({row: self.candidates[index]})
+        row, candidate = self.selected_row(), self.current_candidate()
+        if row is not None and candidate:
+            self.start({row: candidate})
 
     def retry(self):
         row = self.selected_row()
-        if row:
-            self.start({row: None})
+        if row is not None:
+            self.start({row: self.results[row].preferred})
 
     def reveal_output(self):
         if self.folder.is_dir():
@@ -395,7 +437,7 @@ class App:
         else:
             messagebox.showinfo("Output folder", "The app creates the folder when a download starts.", parent=self.root)
 
-    def start(self, retry=None):
+    def start(self, retry=None, *, queued_only=False):
         if self.running or not self.tracks:
             return
         self.running = True
@@ -422,7 +464,8 @@ class App:
                     latest = state.load()
                     if latest != previous:
                         emit("loaded", latest)
-                    run_batch(tracks, folder, quality, state, latest, emit, self.stop, retry)
+                    requests = queued_candidates(latest) if queued_only else retry
+                    run_batch(tracks, folder, quality, state, latest, emit, self.stop, requests)
             except Cancelled:
                 emit("finished", "Paused")
             except Exception as exc:

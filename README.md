@@ -74,7 +74,11 @@ To resume after closing the app, reopen the same track list and select the same 
 
 ### 6. Review anything that needs attention
 
-Select a row in **Needs attention** to see what happened. Use **Filter tracks** to narrow the list. **Open candidate** opens the selected YouTube result for comparison. **Download candidate** uses that result when you choose it. **Retry row** repeats a failed search or retries a previously selected download. Click **Open output folder** to see the files that were saved.
+1. Select a row in **Needs attention**, choose a candidate, and click **Open candidate** if you want to compare the recording on YouTube.
+2. Click **Save choice** and move on to the next row. To change a choice, select another candidate and save it. To unqueue the row, select its saved candidate and click **Remove choice**.
+3. Click **Download queued** to download all saved choices, including any rows hidden by the filter. Choices are saved with the batch, so you can reopen the same spreadsheet, quality, and destination to finish later. Failed downloads stay in the queue for retry.
+
+**Download now** downloads one candidate immediately. **Retry row** retries the selected row. Click **Open output folder** to see the files that were saved.
 
 ![Finished batch with two downloaded tracks and two unresolved rows, including a selected candidate with its matching evidence](docs/screenshots/06-needs-attention.png)
 
