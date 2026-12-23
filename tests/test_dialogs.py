@@ -1,5 +1,6 @@
 """Exercise the desktop workflow with hidden windows and synthetic data."""
 
+import os
 import tkinter as tk
 import unittest
 from pathlib import Path
@@ -11,9 +12,22 @@ from openpyxl import Workbook
 from downloader.dialogs import ExportifyDialog, TasteDialog
 from downloader.library import read_rows
 from downloader.ui import App
+from downloader.theme import configure_windows, pixels, taskbar_icon
 
 
 class DialogTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        configure_windows()
+
+    @unittest.skipUnless(os.name == "nt", "Windows taskbar")
+    def test_windows_scaling_and_icon(self):
+        import ctypes
+        user32 = ctypes.windll.user32
+        self.assertTrue(user32.IsProcessDPIAware())
+        self.assertAlmostEqual(pixels(self.root, 96), user32.GetDpiForSystem(), delta=1)
+        self.assertTrue(taskbar_icon(user32.GetSystemMetrics(11)))
+
     def setUp(self):
         self.root = tk.Tk()
         self.root.withdraw()

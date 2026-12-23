@@ -12,7 +12,8 @@ from tkinter import filedialog, messagebox, ttk
 
 from .jobs import QUALITY, Cancelled, Checkpoint, Result, job_key, queued_candidates, run_batch, short_error, estimate_storage
 from .library import FIELDS, read_sheet, sheet_names
-from .theme import BLACK, PANEL, FIELD, LINE, TEXT, MUTED, GREEN, GREEN_HOVER, SELECTION, FONT, style_title_bar
+from .theme import (BLACK, PANEL, FIELD, LINE, TEXT, MUTED, GREEN, GREEN_HOVER, SELECTION, FONT,
+                    style_title_bar, configure_windows, pixels, size_window)
 from .dialogs import ExportifyDialog, TasteDialog
 
 
@@ -20,8 +21,7 @@ class App:
     def __init__(self, root):
         self.root = root
         self.root.title("Song List Downloader")
-        self.root.geometry("1130x715")
-        self.root.minsize(950, 650)
+        size_window(self.root, 1130, 715, 950, 650)
         self.root.configure(bg=BLACK)
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.file = None
@@ -56,13 +56,13 @@ class App:
         style = ttk.Style(self.root)
         style.theme_use("clam")
         style.configure("TCombobox", fieldbackground=FIELD, background=FIELD, foreground=TEXT,
-                        bordercolor=LINE, lightcolor=FIELD, darkcolor=FIELD, arrowcolor=TEXT, padding=6)
+                        bordercolor=LINE, lightcolor=FIELD, darkcolor=FIELD, arrowcolor=TEXT, padding=pixels(self.root, 6))
         style.map("TCombobox", fieldbackground=[("readonly", FIELD)], foreground=[("readonly", TEXT)],
                   selectbackground=[("readonly", FIELD)], selectforeground=[("readonly", TEXT)])
         style.configure("Green.Horizontal.TProgressbar", troughcolor=FIELD, background=GREEN,
-                        bordercolor=FIELD, lightcolor=GREEN, darkcolor=GREEN, thickness=6)
+                        bordercolor=FIELD, lightcolor=GREEN, darkcolor=GREEN, thickness=pixels(self.root, 6))
         style.configure("Treeview", background=PANEL, fieldbackground=PANEL, foreground=TEXT,
-                        bordercolor=LINE, lightcolor=LINE, darkcolor=LINE, rowheight=33, font=(FONT, 10))
+                        bordercolor=LINE, lightcolor=LINE, darkcolor=LINE, rowheight=pixels(self.root, 33), font=(FONT, 10))
         style.map("Treeview", background=[("selected", SELECTION)], foreground=[("selected", TEXT)])
         style.configure("Treeview.Heading", background=FIELD, foreground=TEXT, bordercolor=LINE,
                         lightcolor=LINE, darkcolor=LINE, font=(FONT, 9, "bold"), padding=(7, 7))
@@ -74,6 +74,8 @@ class App:
         self.root.option_add("*TCombobox*Listbox.selectBackground", SELECTION)
 
     def label(self, parent, text="", size=10, *, color=TEXT, bold=False, variable=None, **kwargs):
+        if "wraplength" in kwargs:
+            kwargs["wraplength"] = pixels(parent, kwargs["wraplength"])
         options = {"textvariable": variable} if variable else {"text": text}
         return tk.Label(parent, **options, bg=parent.cget("bg"), fg=color, anchor="w", justify="left",
                         font=(FONT, size, "bold" if bold else "normal"), **kwargs)
@@ -82,20 +84,20 @@ class App:
         color, ink = (GREEN, BLACK) if primary else (FIELD, TEXT)
         button = tk.Button(parent, text=text, command=command, bg=color, fg=ink,
                            activebackground=GREEN_HOVER if primary else LINE, activeforeground=ink,
-                           disabledforeground=MUTED, relief="flat", bd=0, highlightthickness=0,
-                           padx=13, pady=7, cursor="hand2", font=(FONT, 10, "bold"))
+                           disabledforeground=SELECTION if primary else MUTED, relief="flat", bd=0, highlightthickness=0,
+                           padx=pixels(parent, 13), pady=pixels(parent, 7), cursor="hand2", font=(FONT, 10, "bold"))
         button.configure(state="normal" if enabled else "disabled")
         return button
 
     def block(self, parent):
-        return tk.Frame(parent, bg=PANEL, highlightbackground=LINE, highlightthickness=1, padx=20, pady=16)
+        return tk.Frame(parent, bg=PANEL, highlightbackground=LINE, highlightthickness=1, padx=pixels(parent, 20), pady=pixels(parent, 16))
 
     def build(self):
-        page = tk.Frame(self.root, bg=BLACK, padx=28, pady=20)
+        page = tk.Frame(self.root, bg=BLACK, padx=pixels(self.root, 28), pady=pixels(self.root, 20))
         page.pack(fill="both", expand=True)
         header = tk.Frame(page, bg=BLACK)
         header.pack(fill="x", pady=(0, 16))
-        tk.Frame(header, bg=GREEN, width=5, height=36).pack(side="left", padx=(0, 12))
+        tk.Frame(header, bg=GREEN, width=pixels(header, 5), height=pixels(header, 36)).pack(side="left", padx=(0, 12))
         self.label(header, "Song List Downloader", 21, bold=True).pack(side="left")
         self.taste_button = self.button(header, "Taste Finder", self.open_taste, enabled=False)
         self.taste_button.pack(side="right")
@@ -109,7 +111,7 @@ class App:
         body.rowconfigure(0, weight=1)
         settings = self.block(body)
         settings.grid(row=0, column=0, sticky="ns", padx=(0, 14))
-        settings.columnconfigure(0, minsize=263, weight=1)
+        settings.columnconfigure(0, minsize=pixels(self.root, 263), weight=1)
         self.label(settings, "Batch setup", 16, bold=True).grid(sticky="w", pady=(0, 12))
         self.label(settings, "Track list", bold=True).grid(sticky="w")
         self.label(settings, variable=self.file_text, color=MUTED, wraplength=260).grid(sticky="w", pady=(3, 7))
@@ -177,8 +179,8 @@ class App:
         self.table = ttk.Treeview(table, columns=("track", "status"), show="headings", selectmode="browse", height=6)
         self.table.heading("track", text="Track")
         self.table.heading("status", text="Status")
-        self.table.column("track", minwidth=180, width=345)
-        self.table.column("status", minwidth=105, width=130, stretch=False)
+        self.table.column("track", minwidth=pixels(self.root, 180), width=pixels(self.root, 345))
+        self.table.column("status", minwidth=pixels(self.root, 105), width=pixels(self.root, 130), stretch=False)
         scrollbar = ttk.Scrollbar(table, command=self.table.yview)
         self.table.configure(yscrollcommand=scrollbar.set)
         scrollbar.pack(side="right", fill="y")
@@ -274,6 +276,7 @@ class App:
             return
         dialog = tk.Toplevel(self.root, bg=PANEL, padx=20, pady=17)
         dialog.title("Map spreadsheet columns")
+        style_title_bar(dialog)
         dialog.transient(self.root)
         dialog.grab_set()
         options = ["None"] + [f"{index}. {name}" for index, name in enumerate(self.sheet.headers, 1)]
@@ -331,8 +334,7 @@ class App:
         dialog.title("Select matched tracks")
         style_title_bar(dialog)
         dialog.transient(self.root)
-        dialog.geometry("760x470")
-        dialog.minsize(570, 360)
+        size_window(dialog, 760, 470, 610, 360)
         dialog.grab_set()
         dialog.grid_columnconfigure(0, weight=1)
         dialog.grid_rowconfigure(1, weight=1)
@@ -348,9 +350,9 @@ class App:
         table = ttk.Treeview(table_frame, columns=("choose", "track", "candidate"), show="headings")
         for column, title in (("choose", "Select"), ("track", "Track"), ("candidate", "Matched video")):
             table.heading(column, text=title)
-        table.column("choose", width=65, stretch=False, anchor="center")
-        table.column("track", width=260)
-        table.column("candidate", width=310)
+        table.column("choose", width=pixels(self.root, 65), stretch=False, anchor="center")
+        table.column("track", width=pixels(self.root, 260))
+        table.column("candidate", width=pixels(self.root, 310))
         scroll = ttk.Scrollbar(table_frame, command=table.yview)
         table.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
@@ -670,6 +672,7 @@ class App:
 
 
 def main():
+    configure_windows()
     root = tk.Tk()
     app = App(root)
     style_title_bar(root)

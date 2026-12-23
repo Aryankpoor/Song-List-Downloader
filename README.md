@@ -214,7 +214,8 @@ flowchart LR
 | [`app.py`](app.py) | Executable entry point. Calls the desktop UI. | Change startup wiring here. See `main()` in `ui.py` for workbook arguments. |
 | [`downloader/__init__.py`](downloader/__init__.py) | Declares the Python package. | Leave app behavior in the modules below. |
 | [`downloader/ui.py`](downloader/ui.py) | Tkinter window, file picker, column mapping dialog, progress and results, and worker-to-UI event handling. | Edit `App.build()` for layout, `App.open_file()` for importing a batch, and `App.pump()` for progress. |
-| [`downloader/theme.py`](downloader/theme.py) | Shared dark palette and Windows caption. | Change the color constants or `style_title_bar()`. |
+| [`downloader/theme.py`](downloader/theme.py) | Shared dark palette, Windows DPI scaling and taskbar icon. | Change the color constants or `style_title_bar()`. |
+| [`downloader/icon.svg`](downloader/icon.svg), [`icon.ico`](downloader/icon.ico) | Original vector logo and Windows icon. | Export the SVG to a multi-size ICO after edits. The build embeds the ICO and bundles it for the running window. |
 | [`downloader/dialogs.py`](downloader/dialogs.py) | Exportify instructions, browser link and Taste Finder controls. | Edit `ExportifyDialog` or `TasteDialog`. |
 | [`downloader/taste.py`](downloader/taste.py) | Local recording profiles and two-song comparisons. | Adjust `BLOCKS`, `WEIGHTS` and `rank_bridges()`. |
 | [`tests/`](tests/) | Offline regression tests. | Use synthetic tracks and mocked browser and file picker actions. |

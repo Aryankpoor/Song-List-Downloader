@@ -20,6 +20,7 @@ try {
 
     $bundleOptions = @(
         '--noconfirm', '--onefile', '--windowed', '--name', 'Downloader', '--distpath', 'dist/windows',
+        '--icon', 'downloader/icon.ico', '--add-data', 'downloader/icon.ico:downloader',
         '--collect-all', 'yt_dlp', '--collect-all', 'yt_dlp_ejs',
         '--collect-data', 'certifi', '--hidden-import', 'openpyxl',
         '--exclude-module', 'imageio_ffmpeg', '--exclude-module', 'numpy', '--exclude-module', 'PIL',

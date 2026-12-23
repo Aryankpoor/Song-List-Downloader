@@ -6,7 +6,7 @@ from pathlib import Path
 from tkinter import filedialog, ttk
 
 from .taste import rank_bridges, recordings, summarize_library
-from .theme import BLACK, FONT, GREEN, LINE, MUTED, PANEL, style_title_bar
+from .theme import BLACK, FONT, GREEN, LINE, MUTED, PANEL, style_title_bar, pixels, size_window
 
 
 def window(app, title):
@@ -25,7 +25,7 @@ def table(parent, columns, height):
     tree = ttk.Treeview(frame, columns=tuple(columns), show="headings", height=height, selectmode="browse")
     for name, width in columns.items():
         tree.heading(name, text=name)
-        tree.column(name, width=width, minwidth=56, stretch=name in ("Track", "Artist", "Closest traits"))
+        tree.column(name, width=pixels(parent, width), minwidth=pixels(parent, 56), stretch=name in ("Track", "Artist", "Closest traits"))
     scroll = ttk.Scrollbar(frame, command=tree.yview)
     tree.configure(yscrollcommand=scroll.set)
     scroll.pack(side="right", fill="y")
@@ -94,8 +94,7 @@ class TasteDialog:
     def __init__(self, app, sheet, tracks, filename):
         self.app = app
         self.dialog = dialog = window(app, "Taste Finder  ·  " + filename)
-        dialog.geometry("935x670")
-        dialog.minsize(760, 570)
+        size_window(dialog, 935, 670, 760, 570)
         self.tracks = recordings(sheet, tracks)
         self.indexed = {track.row: track for track in tracks}
         summary = summarize_library(self.tracks)
