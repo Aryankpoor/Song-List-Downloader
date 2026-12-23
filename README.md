@@ -44,7 +44,7 @@ Spotify Song Downloader recognizes common headers such as `Track Name` and `Arti
 
 ### 3. Choose quality and an output folder
 
-Select an audio option, click **Choose folder**, then click **Start batch**. You can also use the default `Music\Downloaded-list` folder under your Windows user profile.
+Select an audio option, click **Choose folder**, then click **Search tracks**. You can also use the default `Music\Downloaded-list` folder under your Windows user profile.
 
 | Audio option | What it saves |
 | --- | --- |
@@ -68,9 +68,15 @@ The **Searching YouTube** counter covers the rows in the batch. The line underne
 
 Once search finishes, **Downloading** counts the matched rows queued for download. The second progress bar shows the current file when its size is known. Use **Pause** to stop and save your place. A search or download already in progress can take time to stop.
 
-To resume after closing the app, reopen the same track list and select the same quality and output folder. Click **Resume batch**. Spotify Song Downloader skips completed files it can still find.
+To resume after closing the app, reopen the same track list and select the same quality and output folder. Click **Continue search** to finish searching or **Review matches** to choose tracks already found. Spotify Song Downloader skips completed files it can still find.
 
 ![Download progress for the second matched track, with separate batch and current-file bars](docs/screenshots/05-downloading.png)
+
+### Select matched tracks and start downloads
+
+When search finishes, check the tracks you want. **Select all** and **Clear selection** work on the entire match list. The MP3 estimate updates when you change the selection or bitrate and describes finished files. Tracks without a known duration are excluded from the estimate. **Best available** depends on the source format and has no advance size estimate.
+
+Click **Download selected** to start. Where the source reports a time estimate, download progress shows how much time remains for the current track. Audio conversion has its own status.
 
 ### 6. Review anything that needs attention
 

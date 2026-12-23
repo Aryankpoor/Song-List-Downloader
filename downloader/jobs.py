@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -18,6 +19,24 @@ from .library import Candidate, best_match, rank_candidates, split_title
 
 QUALITY = {"Best available": None, "MP3 · 320 kbps": 320, "MP3 · 192 kbps": 192, "MP3 · 128 kbps": 128}
 CREATION_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+def estimate_storage(durations, quality):
+    bitrate = QUALITY[quality]
+    if bitrate is None:
+        return None, 0
+    known = [seconds for seconds in durations if seconds and math.isfinite(seconds) and seconds > 0]
+    return sum(known) * bitrate / 8000, len(durations) - len(known)
+
+
+def transfer_detail(event):
+    eta = event.get("eta")
+    if not isinstance(eta, (int, float)) or not math.isfinite(eta) or eta < 0:
+        return "Receiving audio"
+    hours, remainder = divmod(math.ceil(eta), 3600)
+    minutes, seconds = divmod(remainder, 60)
+    duration = f"{hours}h {minutes:02}m" if hours else f"{minutes}:{seconds:02}"
+    return f"Receiving audio · ~{duration} left"
 
 
 class Cancelled(Exception):
@@ -197,7 +216,7 @@ class Service:
             if event.get("status") == "downloading":
                 total = event.get("total_bytes") or event.get("total_bytes_estimate")
                 done = event.get("downloaded_bytes", 0)
-                progress(min(done / total, 1) if total else None, "Receiving audio")
+                progress(min(done / total, 1) if total else None, transfer_detail(event))
 
         folder.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".Downloader-", dir=folder) as temporary:
@@ -259,7 +278,7 @@ def short_error(exc):
     return message[:420] or type(exc).__name__
 
 
-def run_batch(tracks, folder, quality, checkpoint, results, notify, stop, retry=None, service=None):
+def run_batch(tracks, folder, quality, checkpoint, results, notify, stop, retry=None, service=None, *, search_only=False):
     service = service or Service(stop)
     indexed = {track.row: track for track in tracks}
     rows = list(retry) if retry is not None else list(indexed)
@@ -281,7 +300,7 @@ def run_batch(tracks, folder, quality, checkpoint, results, notify, stop, retry=
             if old and old.preferred:
                 if old.preferred != approved:
                     update(row, replace(old, preferred=approved))
-            else:
+            elif not old or old.status != "Matched" or old.selected != approved:
                 update(row, Result("Matched", candidates=old.candidates if old else [approved], selected=approved))
             continue
         if old and old.preferred:
@@ -307,6 +326,9 @@ def run_batch(tracks, folder, quality, checkpoint, results, notify, stop, retry=
             update(row, Result("Review match", "No single candidate met the recording and version checks.", candidates))
         else:
             update(row, Result("No match", "YouTube returned no usable video candidates."))
+
+    if search_only:
+        return
 
     downloads = [row for row in rows if row in results and (requests.get(row) or results[row].selected) and (
         results[row].status != "Downloaded" or not Path(results[row].file).is_file()

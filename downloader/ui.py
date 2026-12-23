@@ -10,7 +10,7 @@ import webbrowser
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from .jobs import QUALITY, Cancelled, Checkpoint, job_key, queued_candidates, run_batch, short_error
+from .jobs import QUALITY, Cancelled, Checkpoint, Result, job_key, queued_candidates, run_batch, short_error, estimate_storage
 from .library import FIELDS, read_sheet, sheet_names
 
 
@@ -143,10 +143,12 @@ class App:
                    wraplength=250).grid(sticky="w", pady=(0, 10))
         batch_actions = tk.Frame(settings, bg=PANEL)
         batch_actions.grid(sticky="ew")
-        self.start_button = self.button(batch_actions, "Start batch", self.start, primary=True, enabled=False)
+        self.start_button = self.button(batch_actions, "Search tracks", self.start, primary=True, enabled=False)
         self.start_button.pack(side="left", fill="x", expand=True)
         self.pause_button = self.button(batch_actions, "Pause", self.pause, enabled=False)
         self.pause_button.pack(side="left", padx=(8, 0))
+        self.matches_button = self.button(settings, "Review matches (0)", self.review_matches, enabled=False)
+        self.matches_button.grid(sticky="ew", pady=(8, 0))
 
         right = tk.Frame(body, bg=BLACK)
         right.grid(row=0, column=1, sticky="nsew")
@@ -307,12 +309,125 @@ class App:
         self.batch_bar["value"] = 0
         if self.tracks:
             self.status.set("Ready to resume" if self.results else "Ready to search")
-            self.current.set("Start the batch to continue searching and downloading.")
+            self.current.set("Search for matches or review saved matches before downloading.")
         elif self.file:
             self.status.set("Check spreadsheet columns")
             self.current.set("Choose the worksheet and map its track title and artist columns.")
         self.refresh_results()
         self.controls()
+
+    def matched_tracks(self):
+        return {row: result for row, result in self.results.items()
+                if row in self.indexed and not result.preferred and result.selected
+                and (result.status == "Matched" or
+                     (result.status == "Downloaded" and not Path(result.file).is_file()))}
+
+    def review_matches(self):
+        matches = self.matched_tracks()
+        if self.running or not matches:
+            return
+        dialog = tk.Toplevel(self.root, bg=PANEL, padx=16, pady=14)
+        dialog.title("Select matched tracks")
+        style_title_bar(dialog)
+        dialog.transient(self.root)
+        dialog.geometry("760x470")
+        dialog.minsize(570, 360)
+        dialog.grab_set()
+        dialog.grid_columnconfigure(0, weight=1)
+        dialog.grid_rowconfigure(1, weight=1)
+
+        options = tk.Frame(dialog, bg=PANEL)
+        options.grid(row=0, column=0, sticky="ew", pady=(0, 8))
+        self.label(options, "Audio quality", bold=True).pack(side="left", padx=(0, 8))
+        quality = tk.StringVar(value=self.quality.get())
+        picker = ttk.Combobox(options, textvariable=quality, values=tuple(QUALITY), state="readonly", width=23)
+        picker.pack(side="left")
+        table_frame = tk.Frame(dialog, bg=PANEL)
+        table_frame.grid(row=1, column=0, sticky="nsew")
+        table = ttk.Treeview(table_frame, columns=("choose", "track", "candidate"), show="headings")
+        for column, title in (("choose", "Select"), ("track", "Track"), ("candidate", "Matched video")):
+            table.heading(column, text=title)
+        table.column("choose", width=65, stretch=False, anchor="center")
+        table.column("track", width=260)
+        table.column("candidate", width=310)
+        scroll = ttk.Scrollbar(table_frame, command=table.yview)
+        table.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        table.pack(side="left", fill="both", expand=True)
+
+        chosen = set(matches)
+        for row, result in matches.items():
+            table.insert("", "end", iid=str(row), values=("☑", self.indexed[row].display, result.selected.title))
+        summary = tk.StringVar()
+        self.label(dialog, variable=summary, color=MUTED).grid(row=2, column=0, sticky="w", pady=8)
+        actions = tk.Frame(dialog, bg=PANEL)
+        actions.grid(row=3, column=0, sticky="ew")
+
+        def refresh():
+            durations = [matches[row].selected.seconds or self.indexed[row].seconds for row in chosen]
+            size, unknown = estimate_storage(durations, quality.get())
+            description = f"{len(chosen):,} selected"
+            if chosen and size is None:
+                description += " · Source size unavailable before download"
+            elif chosen and unknown == len(chosen):
+                description += " · Size unavailable (unknown durations)"
+            elif chosen:
+                description += f" · ~{size:,.1f} MB of finished audio"
+                if unknown:
+                    description += f" · excludes {unknown:,} with unknown duration"
+            summary.set(description)
+            download.configure(state="normal" if chosen else "disabled")
+
+        def select_all(select):
+            chosen.clear()
+            if select:
+                chosen.update(matches)
+            for row in matches:
+                table.set(str(row), "choose", "☑" if select else "☐")
+            refresh()
+
+        def toggle(item):
+            if not item:
+                return
+            row = int(item)
+            if row in chosen:
+                chosen.remove(row)
+            else:
+                chosen.add(row)
+            table.set(item, "choose", "☑" if row in chosen else "☐")
+            refresh()
+
+        def begin():
+            if not chosen:
+                return
+            new_quality = quality.get()
+            if new_quality != self.quality.get():
+                state = Checkpoint(job_key(self.tracks, self.folder, new_quality))
+                try:
+                    with state.lock():
+                        saved = state.load()
+                        for row, result in matches.items():
+                            if row not in saved:
+                                saved[row] = Result("Matched", candidates=result.candidates, selected=result.selected)
+                        state.save(saved)
+                except (OSError, RuntimeError) as exc:
+                    messagebox.showerror("Could not change quality", short_error(exc), parent=dialog)
+                    return
+                self.quality.set(new_quality)
+                self.load_checkpoint()
+            dialog.destroy()
+            self.start({row: matches[row].selected for row in matches if row in chosen})
+
+        self.button(actions, "Select all", lambda: select_all(True)).pack(side="left")
+        self.button(actions, "Clear selection", lambda: select_all(False)).pack(side="left", padx=6)
+        download = self.button(actions, "Download selected", begin, primary=True)
+        download.pack(side="right")
+        self.button(actions, "Close", dialog.destroy).pack(side="right", padx=6)
+        table.bind("<ButtonRelease-1>", lambda event: toggle(table.identify_row(event.y))
+                   if table.identify_column(event.x) == "#1" else None)
+        table.bind("<space>", lambda _: toggle(table.focus()))
+        picker.bind("<<ComboboxSelected>>", lambda _: refresh())
+        refresh()
 
     def attention(self):
         return {row: result for row, result in self.results.items() if result.status not in {"Downloaded", "Matched"}}
@@ -385,7 +500,10 @@ class App:
             field.configure(state="readonly" if idle else "disabled")
         self.map_button.configure(state="normal" if idle and self.sheet else "disabled")
         self.start_button.configure(state="normal" if idle and self.tracks else "disabled",
-                                    text="Resume batch" if self.results else "Start batch")
+                                    text="Continue search" if self.results else "Search tracks")
+        matched = len(self.matched_tracks())
+        self.matches_button.configure(state="normal" if idle and matched else "disabled",
+                                      text=f"Review matches ({matched:,})")
         self.pause_button.configure(state="normal" if self.running and not self.stop.is_set() else "disabled")
         candidate = self.current_candidate()
         candidate_state = "normal" if idle and candidate else "disabled"
@@ -429,7 +547,9 @@ class App:
     def retry(self):
         row = self.selected_row()
         if row is not None:
-            self.start({row: self.results[row].preferred})
+            result = self.results[row]
+            candidate = result.preferred or result.selected
+            self.start({row: candidate}, search_only=candidate is None)
 
     def reveal_output(self):
         if self.folder.is_dir():
@@ -437,9 +557,11 @@ class App:
         else:
             messagebox.showinfo("Output folder", "The app creates the folder when a download starts.", parent=self.root)
 
-    def start(self, retry=None, *, queued_only=False):
+    def start(self, retry=None, *, queued_only=False, search_only=None):
         if self.running or not self.tracks:
             return
+        if search_only is None:
+            search_only = retry is None and not queued_only
         self.running = True
         self.stop.clear()
         self.controls()
@@ -452,7 +574,7 @@ class App:
 
             def emit(kind, value):
                 nonlocal last_download
-                if kind == "progress" and value[-1] == "Receiving audio":
+                if kind == "progress" and value[-1].startswith("Receiving audio"):
                     now = time.monotonic()
                     if now - last_download < 0.10:
                         return
@@ -465,13 +587,14 @@ class App:
                     if latest != previous:
                         emit("loaded", latest)
                     requests = queued_candidates(latest) if queued_only else retry
-                    run_batch(tracks, folder, quality, state, latest, emit, self.stop, requests)
+                    run_batch(tracks, folder, quality, state, latest, emit, self.stop, requests,
+                              search_only=search_only)
             except Cancelled:
                 emit("finished", "Paused")
             except Exception as exc:
                 emit("error", short_error(exc))
             else:
-                emit("finished", "Batch complete")
+                emit("finished", "Search complete" if search_only else "Batch complete")
 
         threading.Thread(target=worker, name="downloader-batch", daemon=True).start()
 
@@ -517,17 +640,26 @@ class App:
                     self.root.destroy()
                     return
                 self.status.set(value if kind == "finished" else "Batch stopped")
-                if kind == "finished" and value == "Batch complete":
+                if kind == "finished" and value == "Search complete":
                     self.batch_bar["value"] = 100
-                    remaining = sum(self.results.get(row) is None or self.results[row].status == "Matched" for row in self.indexed)
+                    count = len(self.matched_tracks())
+                    self.current.set(f"{count:,} matches ready to review." if count else
+                                     "Review any unresolved tracks under Needs attention.")
+                    if count:
+                        self.root.after_idle(self.review_matches)
+                elif kind == "finished" and value == "Batch complete":
+                    self.batch_bar["value"] = 100
+                    remaining = len(self.matched_tracks())
                     if remaining:
-                        self.current.set(f"{remaining:,} tracks are still pending. Resume the batch to continue.")
+                        self.current.set(f"{remaining:,} matches remain. Use Review matches to choose more tracks.")
+                    elif any(row not in self.results for row in self.indexed):
+                        self.current.set("Some tracks still need a search. Use Continue search to find more matches.")
                     elif self.attention():
                         self.current.set(f"{len(self.attention()):,} tracks need attention. Select a row to see why.")
                     else:
                         self.current.set("All tracks in this batch are downloaded.")
                 elif kind == "finished":
-                    self.current.set("Your progress is saved. Resume this batch when ready.")
+                    self.current.set("Progress saved. Use Review matches or Download queued to continue.")
                 else:
                     self.current.set(value)
                 dirty = True
