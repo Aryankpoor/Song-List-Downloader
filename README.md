@@ -2,43 +2,77 @@
 
 # Song List Downloader
 
-**Turn a track spreadsheet into a local audio library.**
+**Import a track list, explore your music taste and choose which matches to save.**
 
 [![Platform · Windows x64](https://img.shields.io/badge/Windows-x64-151515?style=flat-square&labelColor=242424&logoColor=36DF81)](#get-the-app)
 [![Build · Portable EXE](https://img.shields.io/badge/Build-portable_EXE-36DF81?style=flat-square&labelColor=242424)](#build-the-portable-exe)
 [![Import · CSV and Excel](https://img.shields.io/badge/Import-CSV_%2B_XLSX-36DF81?style=flat-square&labelColor=242424)](#supported-spreadsheets)
 [![Source · Python 3.14](https://img.shields.io/badge/Python-3.14-36DF81?style=flat-square&labelColor=242424&logo=python&logoColor=36DF81)](#run-from-source)
 
-[Get the app](#get-the-app) · [Visual walkthrough](#visual-walkthrough) · [Troubleshooting](#troubleshooting) · [Developer guide](#developer-guide) · [Publish a release](#publish-a-github-release)
+[Get the app](#get-the-app) · [Exportify guide](#exportify-guide) · [Taste Finder](#taste-finder) · [Visual walkthrough](#visual-walkthrough) · [Troubleshooting](#troubleshooting) · [Developer guide](#developer-guide) · [Publish a release](#publish-a-github-release)
 
 </div>
 
-Spotify Song Downloader opens a CSV or Excel track list, looks for the same recordings on YouTube, and saves audio to a folder you choose. It shows search and download progress and keeps failed or ambiguous tracks in a review panel. The Windows interface uses a near-black background and green accents.
+Song List Downloader opens a CSV or Excel track list, looks for the same recordings on YouTube, and saves audio to a folder you choose. It shows search and download progress and keeps failed or ambiguous tracks in a review panel. The Windows interface uses a near-black background and green accents.
 
-```You can download excel sheet like this from Exportify or any other tool. It downloads information about all your liked songs or selected playlist in a .csv format. You can use that file to generate a csv file. This guide uses the very same file format.```
+**Open file** works without a Spotify account. **Exportify guide** walks you through exporting a Spotify playlist in your browser. **Taste Finder** explores a local CSV or Excel file offline.
 
 ## Get the app
 
 1. On the GitHub repository page, open **Releases** and expand **Assets** on the release you want.
 2. Download **`Downloader.exe`** and open it from any folder. If you built it yourself, open `dist\windows\Downloader.exe`.
-3. Have your spreadsheet and an internet connection ready. The executable bundles Python, Node.js, and FFmpeg. The laptop or PC running it can use those bundled copies.
+3. Use a local file or follow the Exportify guide below. Search and download require internet access. The executable bundles Python, Node.js, and FFmpeg. The laptop or PC running it can use those bundled copies.
 
 > [!NOTE]
 > If the repository has no release yet, use [Build the portable EXE](#build-the-portable-exe). The executable is uploaded separately as a release asset.
 
+## Exportify guide
+
+Already have a CSV or Excel file? Click **Open file**. No developer account, Client ID or Spotify login is required in Song List Downloader.
+
+To bring over Liked Songs or a playlist, use [Exportify](https://exportify.net/), an independent website by [Pavel Komarov](https://github.com/pavelkomarov/exportify). The site handles the export. Song List Downloader only reads the file you choose.
+
+1. In the downloader, click **Exportify guide** → **Open Exportify**. Leave the guide open while you use the browser.
+2. On Exportify, select **Get Started**. Sign in on Spotify’s page and review what Exportify asks to access before approving.
+3. Find **Liked Songs** or the playlist you want. Choose **Export** on its row. Save the CSV somewhere easy to find, such as Downloads. If you have a ZIP archive, extract the desired CSV first.
+4. Return to the guide, click **Open exported CSV** and choose your file. Check the track count. If needed, use **Map columns** to assign the title and artist.
+5. Choose **Taste Finder** to explore the list locally, or choose an output folder and quality and click **Search tracks**. Review matches before downloading.
+
+> [!TIP]
+> If the browser does not open, visit [exportify.net](https://exportify.net/) manually. You can also close the guide and use **Open file** later. Exportify is a separate service and may change its availability or the columns it provides.
+
+## Taste Finder
+
+1. Open a CSV or Excel workbook and select a worksheet. Use **Map columns** if the title or artist headings differ. You can also open **Taste Finder** first and pick a local file.
+2. Check the top artists, genres, release decades and medians. Each recording contributes one credit split among its artists, and one split among its genres. Duplicate recordings count once in the summary. Your download rows stay unchanged.
+3. Pick two different songs. Type part of a title or artist and open the dropdown to filter it. Click **Find songs** to see up to ten other recordings from the same file. Select a result for its distance to each song and the fields used.
+
+**Lower distance** means a closer match to both songs. **Coverage** measures how much of the two songs' shared metadata the candidate has. Neither number predicts the chance that you will like a song.
+
+<details>
+<summary>What goes into the ranking?</summary>
+
+The algorithm adapts the two-song experiment from the local Taste Finder notebook. The original library analysis was inspired by [Pavel Komarov's notebook](https://exportify.net/taste_analysis).
+
+- Feel uses energy, danceability and valence. Texture uses acousticness, instrumentalness, speechiness and liveness. Other groups compare tempo, release year, duration and genre overlap.
+- A candidate needs at least two comparable groups and 75% weighted coverage. The score penalizes the larger distance, imbalance between distances and missing data. Larger libraries also use a cutoff based on the nearest 35% of candidates for each song.
+- With only titles and artists you still get an artist summary. Add more columns, such as `Release Date`, `Duration (ms)`, `Genres`, `Tempo` and `Energy`, for comparisons. Try another pair if the songs have few shared traits.
+
+</details>
+
 ## Visual walkthrough
 
-The screenshots use [a synthetic track list](examples/sample_tracks.csv) and illustrative search and download results. The sample demonstrates spreadsheet structure. The walkthrough images are from an earlier build and show the previous app branding.
+The screenshots show illustrative search and download results. The sample demonstrates spreadsheet structure. The walkthrough images are from an earlier build and show the previous app branding.
 
 ### 1. Open a spreadsheet
 
 Click **Open file**, then pick a `.csv` or `.xlsx` from wherever you saved it. For a workbook with several sheets, use the worksheet dropdown to choose the track list. Check the imported track count at the top right.
 
-![Spotify Song Downloader ready to import, with Open file in the Batch setup panel and the track count in the header](docs/screenshots/01-open-file.png)
+![Song List Downloader ready to import, with Open file in the Batch setup panel and the track count in the header](docs/screenshots/01-open-file.png)
 
 ### 2. Check the column mapping
 
-Spotify Song Downloader recognizes common headers such as `Track Name` and `Artist Name(s)`. If your headings are different, click **Map columns**. Choose separate columns for **Title** and **Artist**, select any available album and duration fields, then click **Apply columns**.
+Song List Downloader recognizes common headers such as `Track Name` and `Artist Name(s)`. If your headings are different, click **Map columns**. Choose separate columns for **Title** and **Artist**, select any available album and duration fields, then click **Apply columns**.
 
 ![Map spreadsheet columns dialog with title, artist, album, and duration selected](docs/screenshots/02-map-columns.png)
 
@@ -60,7 +94,7 @@ Select an audio option, click **Choose folder**, then click **Search tracks**. Y
 
 ### 4. Follow the search
 
-The **Searching YouTube** counter covers the rows in the batch. The line underneath shows the track being checked. Spotify Song Downloader compares candidates using signals such as title, artist, runtime, version, and release metadata.
+The **Searching YouTube** counter covers the rows in the batch. The line underneath shows the track being checked. Song List Downloader compares candidates using signals such as title, artist, runtime, version, and release metadata.
 
 ![Progress panel showing Searching YouTube, track 3 of 4](docs/screenshots/04-searching.png)
 
@@ -68,7 +102,7 @@ The **Searching YouTube** counter covers the rows in the batch. The line underne
 
 Once search finishes, **Downloading** counts the matched rows queued for download. The second progress bar shows the current file when its size is known. Use **Pause** to stop and save your place. A search or download already in progress can take time to stop.
 
-To resume after closing the app, reopen the same track list and select the same quality and output folder. Click **Continue search** to finish searching or **Review matches** to choose tracks already found. Spotify Song Downloader skips completed files it can still find.
+To resume after closing the app, reopen the same track list and select the same quality and output folder. Click **Continue search** to finish searching or **Review matches** to choose tracks already found. Song List Downloader skips completed files it can still find.
 
 ![Download progress for the second matched track, with separate batch and current-file bars](docs/screenshots/05-downloading.png)
 
@@ -100,15 +134,15 @@ Click **Download selected** to start. Where the source reports a time estimate, 
 
 Use a header row followed by one track per row. **Title** and **artist** are required for matching. **Album** and **duration** help distinguish versions. A header like `Duration (ms)` means milliseconds. A plain numeric `Duration` means seconds, and `mm:ss` also works.
 
-The [example CSV](examples/sample_tracks.csv) is safe to include in a repository. You can also open `Liked_Songs.csv` exported by [Exportify](https://github.com/watsonbox/exportify). Exportify handles the Spotify sign-in and file export. Spotify Song Downloader starts from the file you choose. If you share your own export, remove `Added By` to avoid publishing your Spotify account identifier. `Added At` reveals when you added the tracks. Both columns are optional.
+See the [example CSV](examples/sample_tracks.csv) for the expected headers. You can also open `Liked_Songs.csv` exported by [Exportify](https://exportify.net/). For file import, Exportify handles the Spotify sign-in and file export. If you share your own export, remove `Added By` to avoid publishing your Spotify account identifier. `Added At` reveals when you added the tracks. Both columns are optional.
 
 <details>
 <summary>How matching, privacy, and resume work</summary>
 
-- Spotify Song Downloader sends the title and artist, and sometimes the album, to YouTube as search terms. It parses the spreadsheet locally.
+- Song List Downloader sends the title and artist, and sometimes the album, to YouTube as search terms. It parses the spreadsheet locally.
 - Runtime, official or label audio, and release metadata help rank candidates. A known version or release conflict can prevent an automatic match. Close results are left for review. An ISRC is useful when the candidate metadata includes the same recording code.
 - Local checkpoints in `%LOCALAPPDATA%\Downloader\sessions` store track candidates, statuses, and output paths. A checkpoint is identified by the parsed rows, chosen quality, and destination. Changes to those inputs can start a separate batch.
-- Use Spotify Song Downloader with audio you’re authorized to download. YouTube availability and supported formats may vary by video, region, and time. [YouTube Terms of Service](https://www.youtube.com/t/terms)
+- Use Song List Downloader with audio you’re authorized to download. YouTube availability and supported formats may vary by video, region, and time. [YouTube Terms of Service](https://www.youtube.com/t/terms)
 
 </details>
 
@@ -124,7 +158,7 @@ Select the correct worksheet, then use **Map columns** to assign both **Title** 
 <details>
 <summary>A YouTube video plays in the browser but the app reports a failure</summary>
 
-Read the row’s failure details. The video may have access restrictions, lack a usable audio format, or be affected by a temporary YouTube or network error. Retry the row or inspect the other candidates. If many unrelated tracks fail together, check for a newer Spotify Song Downloader release or reproduce the issue from source before changing the downloader dependency.
+Read the row’s failure details. The video may have access restrictions, lack a usable audio format, or be affected by a temporary YouTube or network error. Retry the row or inspect the other candidates. If many unrelated tracks fail together, check for a newer Song List Downloader release or reproduce the issue from source before changing the downloader dependency.
 
 </details>
 
@@ -160,9 +194,12 @@ You can also pass a spreadsheet path at launch:
 ```mermaid
 flowchart LR
     A[CSV or Excel] --> B[Read and map columns]
+    B --> T[Local Taste Finder]
+    S[Exportify in browser] -->|Save CSV and return| A
     B --> C[Search YouTube with yt-dlp]
     C --> D[Rank candidates]
-    D -->|Strong match| E[Download source audio]
+    D -->|Strong match| R[Select matched tracks]
+    R --> E[Download source audio]
     E -->|MP3 or audio extraction needed| F[Process with FFmpeg]
     E -->|Source encoding| G[Save to output folder]
     F --> G
@@ -176,7 +213,11 @@ flowchart LR
 | --- | --- | --- |
 | [`app.py`](app.py) | Executable entry point. Calls the desktop UI. | Change startup wiring here. See `main()` in `ui.py` for workbook arguments. |
 | [`downloader/__init__.py`](downloader/__init__.py) | Declares the Python package. | Leave app behavior in the modules below. |
-| [`downloader/ui.py`](downloader/ui.py) | Tkinter window, file picker, column mapping dialog, progress and results, and worker-to-UI event handling. | Edit the color constants and `App.setup_styles()` for the theme, `App.build()` for layout, `style_title_bar()` for the Windows caption, and `App.pump()` for progress and results. |
+| [`downloader/ui.py`](downloader/ui.py) | Tkinter window, file picker, column mapping dialog, progress and results, and worker-to-UI event handling. | Edit `App.build()` for layout, `App.open_file()` for importing a batch, and `App.pump()` for progress. |
+| [`downloader/theme.py`](downloader/theme.py) | Shared dark palette and Windows caption. | Change the color constants or `style_title_bar()`. |
+| [`downloader/dialogs.py`](downloader/dialogs.py) | Exportify instructions, browser link and Taste Finder controls. | Edit `ExportifyDialog` or `TasteDialog`. |
+| [`downloader/taste.py`](downloader/taste.py) | Local recording profiles and two-song comparisons. | Adjust `BLOCKS`, `WEIGHTS` and `rank_bridges()`. |
+| [`tests/`](tests/) | Offline regression tests. | Use synthetic tracks and mocked browser and file picker actions. |
 | [`downloader/library.py`](downloader/library.py) | Reads imports and normalizes metadata into `Track` records. Scores YouTube candidates. | Edit `FIELDS` for header aliases, `read_sheet()` and `duration_seconds()` for parsing, and `MARKERS`, `rank_candidates()`, and `best_match()` for match rules. |
 | [`downloader/jobs.py`](downloader/jobs.py) | Runs search and downloads, calls FFmpeg, and saves resumable state. | Edit `Service.search()` for queries, `QUALITY` and `Service.download()` for format options, and `run_batch()` or `Checkpoint` for retries and state. |
 | [`requirements.txt`](requirements.txt) | Pins the Python packages used at runtime. | Update dependencies here, then retest live search, conversion, and packaging. |
@@ -185,6 +226,8 @@ flowchart LR
 | [`README.md`](README.md), [`docs/screenshots/`](docs/screenshots/), [`examples/sample_tracks.csv`](examples/sample_tracks.csv) | User guide, app screenshots, and a synthetic import fixture. | Update these when controls, import behavior, or setup steps change. |
 
 ### What to verify after an edit
+
+Run `.\.venv\Scripts\python.exe -m unittest discover -s tests -v` from the repository root. Tests use hidden Tk windows. Verify the guide opens Exportify in a browser and that opening an exported CSV leaves the choice to search or analyze it with the user.
 
 1. Open the sample CSV and confirm that the track count and automatic column mapping are correct. Check an `.xlsx` file and try remapping a file with unfamiliar headers.
 2. If you change matching, compare a known recording with a live version, a remix, and a close match from a different release. Verify that uncertain results appear in **Needs attention**.
@@ -206,7 +249,7 @@ The executable is **`dist\windows\Downloader.exe`**. The script collects the ins
 
 ## Publish a GitHub Release
 
-1. Put `app.py`, `downloader/`, `build.ps1`, `requirements.txt`, `README.md`, `.gitignore`, `docs/`, and `examples/` in the root of the GitHub repository. Commit and push the source. Keep private spreadsheets, downloaded audio, and generated build folders local.
+1. Put `app.py`, `downloader/`, `tests/`, `build.ps1`, `requirements.txt`, `README.md`, `.gitignore`, `docs/`, and `examples/` in the root of the GitHub repository. Commit and push the source. Keep private spreadsheets, downloaded audio, and generated build folders local.
 2. Build and test `dist\windows\Downloader.exe`. Review the release’s dependency licenses and prepare the required notices and corresponding source for the exact versions distributed. Record which Node.js and FFmpeg builds were bundled. [Node.js license](https://github.com/nodejs/node/blob/main/LICENSE) · [yt-dlp notices](https://github.com/yt-dlp/yt-dlp/blob/master/THIRD_PARTY_LICENSES.txt) · [FFmpeg distribution guidance](https://ffmpeg.org/legal.html)
 3. On GitHub, open **Releases → Draft a new release**. Create a version tag, such as `v0.1.0`, and select the commit used for the build.
 4. Write the release notes and attach **`Downloader.exe`** with the applicable notices and source assets. Review the draft, then choose **Publish release**. [GitHub release instructions](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)

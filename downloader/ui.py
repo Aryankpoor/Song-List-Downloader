@@ -12,24 +12,14 @@ from tkinter import filedialog, messagebox, ttk
 
 from .jobs import QUALITY, Cancelled, Checkpoint, Result, job_key, queued_candidates, run_batch, short_error, estimate_storage
 from .library import FIELDS, read_sheet, sheet_names
-
-
-BLACK = "#101010"
-PANEL = "#191919"
-FIELD = "#242424"
-LINE = "#323232"
-TEXT = "#F3F4F3"
-MUTED = "#A7ADA8"
-GREEN = "#36DF81"
-GREEN_HOVER = "#69EFA2"
-SELECTION = "#254533"
-FONT = "Segoe UI"
+from .theme import BLACK, PANEL, FIELD, LINE, TEXT, MUTED, GREEN, GREEN_HOVER, SELECTION, FONT, style_title_bar
+from .dialogs import ExportifyDialog, TasteDialog
 
 
 class App:
     def __init__(self, root):
         self.root = root
-        self.root.title("Spotify Song Downloader")
+        self.root.title("Song List Downloader")
         self.root.geometry("1130x715")
         self.root.minsize(950, 650)
         self.root.configure(bg=BLACK)
@@ -52,12 +42,13 @@ class App:
         self.folder = Path.home() / "Music" / "Downloaded-list"
         self.folder_text = tk.StringVar(value=str(self.folder))
         self.status = tk.StringVar(value="Ready to import")
-        self.current = tk.StringVar(value="Choose a spreadsheet to start a batch.")
+        self.current = tk.StringVar(value="Open a spreadsheet or use the Exportify guide to get a Spotify CSV.")
         self.counts = tk.StringVar(value="0 tracks loaded")
         self.results_count = tk.StringVar(value="0 tracks need attention")
         self.filter = tk.StringVar()
         self.setup_styles()
         self.build()
+        self.controls()
         self.filter.trace_add("write", lambda *_: self.refresh_results())
         self.root.after(80, self.pump)
 
@@ -105,8 +96,12 @@ class App:
         header = tk.Frame(page, bg=BLACK)
         header.pack(fill="x", pady=(0, 16))
         tk.Frame(header, bg=GREEN, width=5, height=36).pack(side="left", padx=(0, 12))
-        self.label(header, "Spotify Song Downloader", 25, bold=True).pack(side="left")
-        self.label(header, variable=self.counts, color=MUTED).pack(side="right", padx=(12, 0))
+        self.label(header, "Song List Downloader", 21, bold=True).pack(side="left")
+        self.taste_button = self.button(header, "Taste Finder", self.open_taste, enabled=False)
+        self.taste_button.pack(side="right")
+        self.exportify_button = self.button(header, "Exportify guide", lambda: ExportifyDialog(self))
+        self.exportify_button.pack(side="right", padx=(8, 8))
+        self.label(header, variable=self.counts, color=MUTED).pack(side="right", padx=(8, 10))
 
         body = tk.Frame(page, bg=BLACK)
         body.pack(fill="both", expand=True)
@@ -116,7 +111,7 @@ class App:
         settings.grid(row=0, column=0, sticky="ns", padx=(0, 14))
         settings.columnconfigure(0, minsize=263, weight=1)
         self.label(settings, "Batch setup", 16, bold=True).grid(sticky="w", pady=(0, 12))
-        self.label(settings, "Spreadsheet", bold=True).grid(sticky="w")
+        self.label(settings, "Track list", bold=True).grid(sticky="w")
         self.label(settings, variable=self.file_text, color=MUTED, wraplength=260).grid(sticky="w", pady=(3, 7))
         file_actions = tk.Frame(settings, bg=PANEL)
         file_actions.grid(sticky="w", pady=(0, 11))
@@ -214,6 +209,12 @@ class App:
         self.queue_button.pack(side="left")
         self.reveal_button = self.button(queue_actions, "Open output folder", self.reveal_output)
         self.reveal_button.pack(side="right", padx=(6, 0))
+
+    def open_taste(self):
+        if not self.tracks:
+            self.choose_file()
+        if self.file and self.tracks:
+            TasteDialog(self, self.sheet, self.tracks, self.file.name)
 
     def choose_file(self):
         filename = filedialog.askopenfilename(parent=self.root, filetypes=[("Track spreadsheets", "*.csv *.xlsx"),
@@ -494,11 +495,11 @@ class App:
 
     def controls(self):
         idle = not self.running
-        for button in (self.file_button, self.folder_button):
+        for button in (self.file_button, self.folder_button, self.exportify_button, self.taste_button):
             button.configure(state="normal" if idle else "disabled")
         for field in (self.quality_input, self.tabs):
             field.configure(state="readonly" if idle else "disabled")
-        self.map_button.configure(state="normal" if idle and self.sheet else "disabled")
+        self.map_button.configure(state="normal" if idle and self.sheet and self.file else "disabled")
         self.start_button.configure(state="normal" if idle and self.tracks else "disabled",
                                     text="Continue search" if self.results else "Search tracks")
         matched = len(self.matched_tracks())
@@ -666,48 +667,6 @@ class App:
         if dirty:
             self.refresh_results()
         self.root.after(80, self.pump)
-
-
-def style_title_bar(window):
-    if os.name != "nt":
-        return
-
-    import ctypes
-    from ctypes import wintypes
-
-    # A transparent icon prevents Windows from showing Tk's default feather.
-    window.caption_icon = tk.PhotoImage(master=window, width=32, height=32)
-    window.iconphoto(False, window.caption_icon)
-
-    def apply():
-        if not window.winfo_exists():
-            return
-
-        get_ancestor = ctypes.windll.user32.GetAncestor
-        get_ancestor.argtypes = [wintypes.HWND, wintypes.UINT]
-        get_ancestor.restype = wintypes.HWND
-        hwnd = get_ancestor(window.winfo_id(), 2)
-
-        set_attribute = ctypes.windll.dwmapi.DwmSetWindowAttribute
-        set_attribute.argtypes = [
-            wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD
-        ]
-        for attribute, value in (
-            (20, wintypes.BOOL(True)),       # Dark mode
-            (35, wintypes.DWORD(0x000000)),  # Black title bar
-            (36, wintypes.DWORD(0xF3F4F3)),  # Light title text
-        ):
-            set_attribute(hwnd, attribute, ctypes.byref(value), ctypes.sizeof(value))
-
-        refresh = ctypes.windll.user32.SetWindowPos
-        refresh.argtypes = [wintypes.HWND, wintypes.HWND, *([ctypes.c_int] * 4), wintypes.UINT]
-        refresh(hwnd, None, 0, 0, 0, 0, 0x0037)
-
-    def on_map(event):
-        if event.widget == window:
-            window.after_idle(apply)
-
-    window.bind("<Map>", on_map, add="+")
 
 
 def main():
