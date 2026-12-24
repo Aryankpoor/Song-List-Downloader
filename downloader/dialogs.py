@@ -3,7 +3,9 @@
 import tkinter as tk
 import webbrowser
 from pathlib import Path
-from tkinter import filedialog, ttk
+from tkinter import filedialog, messagebox, ttk
+
+from .jobs import Checkpoint
 
 from .taste import rank_bridges, recordings, summarize_library
 from .theme import BLACK, FONT, GREEN, LINE, MUTED, PANEL, style_title_bar, pixels, size_window
@@ -209,3 +211,55 @@ class TasteDialog:
             item = self.matches[self.results.selection()[0]]
             self.note.set(f"Distance to first {item.from_a:.3f}  ·  second {item.from_b:.3f}  ·  "
                           f"Compared {', '.join(item.differences)}  ·  Row {item.track.row}")
+
+
+class VerificationDialog:
+    """Keep completed likely matches separate from unresolved rows."""
+
+    def __init__(self, app, rows):
+        dialog = window(app, "Verify downloads")
+        app.label(dialog, "Check these recordings", 17, bold=True).pack(fill="x")
+        app.label(dialog, "These files were saved with small differences. Select a track to see why. "
+                  "Check the file in your output folder before marking it verified.",
+                  color=MUTED, wraplength=665).pack(fill="x", pady=6)
+        tree = table(dialog, {"Track": 315, "Saved candidate": 330}, 8)
+        for row, result in rows.items():
+            tree.insert("", "end", iid=str(row), values=(app.indexed[row].display, result.selected.title))
+        detail = tk.StringVar()
+        app.label(dialog, variable=detail, color=MUTED, wraplength=650).pack(fill="x", pady=8)
+        actions = tk.Frame(dialog, bg=BLACK)
+        actions.pack(fill="x")
+
+        def selected():
+            return int(tree.selection()[0])
+
+        def describe(_=None):
+            if tree.selection():
+                result = rows[selected()]
+                detail.set(f"{result.selected.channel}  ·  {result.selected.evidence}\n{Path(result.file).name}")
+
+        def confirm():
+            if not tree.selection():
+                return
+            row = selected()
+            try:
+                app.results = Checkpoint(app.session_key).mark_verified({row: rows[row]})
+            except (OSError, RuntimeError) as exc:
+                messagebox.showerror("Cannot save verification", str(exc), parent=dialog)
+                return
+            tree.delete(str(row))
+            app.refresh_results()
+            remaining = tree.get_children()
+            app.current.set(f"{len(remaining)} downloads left to verify." if remaining else "Verification complete.")
+            if remaining:
+                tree.selection_set(remaining[0])
+                tree.see(remaining[0])
+            else:
+                dialog.destroy()
+
+        tree.bind("<<TreeviewSelect>>", describe)
+        tree.selection_set(tree.get_children()[0])
+        describe()
+        app.button(actions, "Open output folder", app.reveal_output).pack(side="left")
+        app.button(actions, "Mark verified", confirm, primary=True).pack(side="right")
+        app.button(actions, "Close", dialog.destroy).pack(side="right", padx=8)

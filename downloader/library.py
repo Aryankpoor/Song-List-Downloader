@@ -29,6 +29,7 @@ MARKERS = {
     "speed": r".*\b(?:sped up|slowed|nightcore|slow motion|reverb)\b.*",
     "rerecording": r".*\b(?:rerecorded|re recorded|taylor s version|taylors version)\b.*",
 }
+EXTRA_VERSION = re.compile(r"\b(?:cover|karaoke|instrumental|remix|nightcore|sped up|slowed|live|acoustic|remaster(?:ed)?)\b")
 PRESENTATION = re.compile(
     r"(?:\s*[-–—]\s*|\s*[\[(]\s*)?(?:official\s+(?:hd\s+)?(?:music\s+)?(?:audio|video|visualizer|lyric video)|"
     r"(?:official\s+)?(?:lyrics?|lyric video|visuali[sz]er|music video)|official\s+audio\s+only)\s*[\])]?$", re.I
@@ -192,6 +193,7 @@ class Candidate:
     score: int
     evidence: str
     eligible: bool
+    confidence: str = "legacy"
 
     @property
     def url(self):
@@ -226,12 +228,19 @@ def rank_candidates(track, entries):
         credits = normalize(f"{metadata_artist} {title} {channel}")
         present_artists = [artist for artist in artists if contains(credits, artist)]
         artist_match = bool(present_artists)
+        primary = bool(artists and artists[0] in present_artists)
+        if artists and normalize(channel).replace(" ", "") == artists[0].replace(" ", "") + "vevo":
+            primary = artist_match = True
+        # A credited guest alone is insufficient to identify a recording.
+        main_credit = primary or (len(present_artists) >= 2 and licensed_audio)
+        # Catch alternate versions outside the usual brackets and dash separators.
+        unexpected = set(EXTRA_VERSION.findall(normalize(title))) - set(EXTRA_VERSION.findall(normalize(track.title)))
         album = normalize(track.album)
         video_album = normalize(entry.get("album"))
         album_match = bool(album and video_album) and (contains(video_album, album) or contains(album, video_album))
         exact_isrc = bool(track.isrc and contains(normalize(description), normalize(track.isrc)))
         album_conflict = bool(album and video_album and not album_match and not exact_isrc)
-        version_conflict = versions != expected_versions
+        version_conflict = versions != expected_versions or bool(unexpected)
         # Matching the category alone is insufficient for named mixes and edits.
         specific_version = versions & {"remix", "edit", "speed", "remaster", "live"}
         if specific_version and similarity(full_expected, full_title) < 0.85 and not exact_isrc:
@@ -240,17 +249,38 @@ def rank_candidates(track, entries):
         available &= entry.get("live_status") not in {"is_live", "is_upcoming"}
         music_video = bool(re.search(r"\b(?:music|official)\s+video\b", title, re.I))
         time_match = difference is not None and difference <= (3 if music_video else 6)
-        # Unknown runtime requires stronger catalog evidence. Known conflicting runtimes fail closed.
-        time_evidence = time_match or (difference is None and ((licensed_audio and album_match) or exact_isrc))
-        eligible = bool(available and not version_conflict and not album_conflict and time_evidence and (
-            (artist_match and title_score >= 0.9) or (exact_isrc and title_score >= 0.78)
-        ))
+        # Confidence describes recording identity, independent of competing uploads.
+        exact_title = bool(expected and (expected == base or full_expected == full_title))
+        strong_source = exact_isrc or licensed_audio or album_match
+        explicit_artist = normalize(metadata_artist)
+        credit_conflict = explicit_artist and not any(contains(explicit_artist, artist) for artist in artists)
+        compatible = not credit_conflict and available and not version_conflict and bool(expected)
+        precise_time = difference is not None and difference <= 2
+        close_time = difference is not None and difference <= min(10, track.seconds * .04)
+        identity = exact_isrc and title_score >= .80 and artist_match
+        strong = compatible and not album_conflict and (
+            (identity and (difference is None or time_match)) or
+            (primary and exact_title and precise_time))
+        similar_title = title_score >= .88 or (
+            strong_source and title_score >= .79 and len(expected) >= 6 and contains(base, expected))
+        likely = compatible and main_credit and (
+            (not album_conflict and (
+                (time_match and similar_title) or
+                (exact_title and strong_source and close_time and not music_video) or
+                (exact_title and licensed_audio and album_match and difference is None))) or
+            (album_conflict and exact_title and primary and precise_time and licensed_audio))
+        confidence = "strong" if strong else "likely" if likely else "review"
+        eligible = confidence != "review"
         score = round(title_score * 44 + (24 if artist_match else 0) + (5 if len(present_artists) > 1 else 0)
                       + (18 if time_match else 0) + (10 if licensed_audio else 0) + (12 if album_match else 0)
                       + (26 if exact_isrc else 0) - (30 if version_conflict else 0) - (18 if album_conflict else 0)
                       - (min(30, difference // 3) if difference is not None and not time_match else 0)
                       - (30 if not available else 0))
         evidence = [f"{difference:.0f}s runtime difference" if difference is not None else "runtime unverified"]
+        if credit_conflict:
+            evidence.append("different credited artist")
+        if not exact_title:
+            evidence.append("title differs")
         if licensed_audio:
             evidence.append("label audio")
         if album_match:
@@ -265,12 +295,13 @@ def rank_candidates(track, entries):
             evidence.append("artist unverified")
         if not available:
             evidence.append("restricted upload")
-        candidates.append(Candidate(video_id, title, channel, seconds, score, ", ".join(evidence), eligible))
-    return sorted(candidates, key=lambda item: (item.eligible, item.score), reverse=True)
+        candidates.append(Candidate(video_id, title, channel, seconds, score, ", ".join(evidence), eligible, confidence))
+    return sorted(candidates, key=match_priority, reverse=True)
+
+
+def match_priority(item):
+    return item.eligible, item.confidence == "strong", item.score
 
 
 def best_match(candidates):
-    eligible = [item for item in candidates if item.eligible]
-    if len(eligible) == 1 or (len(eligible) > 1 and eligible[0].score - eligible[1].score >= 8):
-        return eligible[0]
-    return None
+    return max((item for item in candidates if item.eligible), key=match_priority, default=None)

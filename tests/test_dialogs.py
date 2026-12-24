@@ -34,6 +34,11 @@ class DialogTests(unittest.TestCase):
         self.addCleanup(self.root.destroy)
         self.errors = []
         self.root.report_callback_exception = lambda kind, exc, tb: self.errors.append(exc)
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        env = patch.dict(os.environ, LOCALAPPDATA=folder.name)
+        env.start()
+        self.addCleanup(env.stop)
         self.app = App(self.root)
 
     def tearDown(self):
@@ -100,3 +105,38 @@ class DialogTests(unittest.TestCase):
         view.find_button.invoke()
         self.assertIn("dropdown", view.note.get())
         view.dialog.destroy()
+
+    def test_steps_and_preferences(self):
+        app = self.app
+        self.assertEqual(app.step, 0)
+        self.assertEqual(app.next_button["state"], "disabled")
+        app.set_sheet(read_rows([("Title", "Artist"), ("First", "A")]))
+        app.next_button.invoke()
+        self.assertEqual(app.step, 1)
+        app.quality_input.current(1)
+        expected = app.quality.get()
+        app.next_button.invoke()
+        self.assertEqual(app.step, 2)
+        self.assertTrue(app.right.grid_info())
+        app.mode.set("Advanced")
+        app.layout(True)
+        self.assertTrue(all(group.grid_info() for group in app.groups))
+        app.mode.set("Beginner")
+        app.quality_input.current(0)
+        app.restore_preferences()
+        self.assertEqual(app.quality.get(), expected)
+        self.assertEqual(app.mode.get(), "Advanced")
+
+    def test_pause_resume_cancel_controls(self):
+        app = self.app
+        app.running = True
+        app.controls()
+        app.pause_button.invoke()
+        self.assertTrue(app.paused.is_set())
+        self.assertEqual(app.pause_button["text"], "Resume")
+        app.pause_button.invoke()
+        self.assertFalse(app.paused.is_set())
+        app.pause_button.invoke()
+        app.cancel_button.invoke()
+        self.assertTrue(app.stop.is_set())
+        self.assertFalse(app.paused.is_set())

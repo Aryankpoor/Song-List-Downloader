@@ -1,5 +1,6 @@
 """Desktop window for importing, matching, and reviewing a track batch."""
 
+import json
 import os
 import queue
 import sys
@@ -10,11 +11,11 @@ import webbrowser
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from .jobs import QUALITY, Cancelled, Checkpoint, Result, job_key, queued_candidates, run_batch, short_error, estimate_storage
+from .jobs import QUALITY, Service, Cancelled, Checkpoint, Result, job_key, queued_candidates, run_batch, short_error, estimate_storage
 from .library import FIELDS, read_sheet, sheet_names
 from .theme import (BLACK, PANEL, FIELD, LINE, TEXT, MUTED, GREEN, GREEN_HOVER, SELECTION, FONT,
                     style_title_bar, configure_windows, pixels, size_window)
-from .dialogs import ExportifyDialog, TasteDialog
+from .dialogs import ExportifyDialog, TasteDialog, VerificationDialog
 
 
 class App:
@@ -35,6 +36,10 @@ class App:
         self.running = False
         self.closing = False
         self.stop = threading.Event()
+        self.paused = threading.Event()
+        self.step = 0
+        self.mode = tk.StringVar(value="Beginner")
+        self.preferences = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "Downloader" / "preferences.json"
         self.events = queue.Queue()
         self.tab = tk.StringVar()
         self.quality = tk.StringVar(value=next(iter(QUALITY)))
@@ -46,11 +51,81 @@ class App:
         self.counts = tk.StringVar(value="0 tracks loaded")
         self.results_count = tk.StringVar(value="0 tracks need attention")
         self.filter = tk.StringVar()
+        self.restore_preferences()
         self.setup_styles()
         self.build()
-        self.controls()
+        self.layout()
         self.filter.trace_add("write", lambda *_: self.refresh_results())
         self.root.after(80, self.pump)
+
+    def restore_preferences(self):
+        try:
+            prefs = json.loads(self.preferences.read_text(encoding="utf-8"))
+            if prefs.get("quality") in QUALITY:
+                self.quality.set(prefs["quality"])
+            if prefs.get("mode") in ("Beginner", "Advanced"):
+                self.mode.set(prefs["mode"])
+            if prefs.get("folder") and Path(prefs["folder"]).is_absolute():
+                self.folder = Path(prefs["folder"])
+                self.folder_text.set(str(self.folder))
+        except (OSError, ValueError, AttributeError, TypeError):
+            pass
+
+    def save_preferences(self):
+        try:
+            self.preferences.parent.mkdir(parents=True, exist_ok=True)
+            self.preferences.write_text(json.dumps(dict(mode=self.mode.get(), quality=self.quality.get(),
+                                                       folder=str(self.folder))), encoding="utf-8")
+        except OSError as error:
+            messagebox.showwarning("Settings", f"Settings apply to this session only. {error}", parent=self.root)
+
+    def layout(self, mode_changed=False):
+        advanced = self.mode.get() == "Advanced"
+        if mode_changed:
+            if self.tracks:
+                self.step = 2
+            self.save_preferences()
+        self.sidebar.grid_remove()
+        self.right.grid_remove()
+        for index, group in enumerate(self.groups):
+            if advanced or index == self.step:
+                group.grid()
+            else:
+                group.grid_remove()
+        if advanced or self.step == 2:
+            self.sidebar.grid(row=0, column=0, columnspan=1, sticky="ns", padx=(0, 14))
+            self.right.grid()
+        else:
+            self.sidebar.grid(row=0, column=0, columnspan=2, sticky="", padx=0)
+        if advanced:
+            self.heading.configure(text="Batch setup")
+            self.hint.grid_remove()
+            self.nav.grid_remove()
+        else:
+            titles = ("Choose your track list", "Choose audio settings", "Run your batch")
+            self.heading.configure(text=titles[self.step])
+            hint = ("Open a CSV or Excel file. For Spotify, start with the Exportify guide.",
+                    "Choose the quality and destination. These settings are remembered on this PC.",
+                    f"{self.file_text.get()} · {self.quality.get()}\n{self.folder}")
+            self.hint.configure(text=f"Step {self.step + 1} of 3  ·  {hint[self.step]}")
+            self.hint.grid()
+            self.nav.grid()
+            self.back_button.pack_forget()
+            self.next_button.pack_forget()
+            if self.step:
+                self.back_button.pack(side="left")
+            if self.step < 2:
+                self.next_button.configure(text="Next: Audio settings" if not self.step else "Next: Run batch")
+                self.next_button.pack(side="right")
+        self.controls()
+
+    def move_step(self, delta):
+        if self.running or (delta > 0 and not self.tracks):
+            return
+        if delta > 0 and self.step == 1:
+            self.save_preferences()
+        self.step = max(0, min(2, self.step + delta))
+        self.layout()
 
     def setup_styles(self):
         style = ttk.Style(self.root)
@@ -99,10 +174,12 @@ class App:
         header.pack(fill="x", pady=(0, 16))
         tk.Frame(header, bg=GREEN, width=pixels(header, 5), height=pixels(header, 36)).pack(side="left", padx=(0, 12))
         self.label(header, "Song List Downloader", 21, bold=True).pack(side="left")
+        self.mode_picker = ttk.Combobox(header, values=("Beginner", "Advanced"), state="readonly",
+                                        textvariable=self.mode, width=11, font=(FONT, 10))
+        self.mode_picker.pack(side="right", padx=(10, 0))
+        self.mode_picker.bind("<<ComboboxSelected>>", lambda _: self.layout(True))
         self.taste_button = self.button(header, "Taste Finder", self.open_taste, enabled=False)
         self.taste_button.pack(side="right")
-        self.exportify_button = self.button(header, "Exportify guide", lambda: ExportifyDialog(self))
-        self.exportify_button.pack(side="right", padx=(8, 8))
         self.label(header, variable=self.counts, color=MUTED).pack(side="right", padx=(8, 10))
 
         body = tk.Frame(page, bg=BLACK)
@@ -112,7 +189,18 @@ class App:
         settings = self.block(body)
         settings.grid(row=0, column=0, sticky="ns", padx=(0, 14))
         settings.columnconfigure(0, minsize=pixels(self.root, 263), weight=1)
-        self.label(settings, "Batch setup", 16, bold=True).grid(sticky="w", pady=(0, 12))
+        self.sidebar = settings
+        self.heading = self.label(settings, "Batch setup", 16, bold=True)
+        self.heading.grid(row=0, sticky="w", pady=(0, 8))
+        self.hint = self.label(settings, size=10, color=MUTED, wraplength=270)
+        self.hint.grid(row=1, sticky="w", pady=(0, 14))
+        self.groups = [tk.Frame(self.sidebar, bg=PANEL) for _ in range(3)]
+        for i, group in enumerate(self.groups):
+            group.grid(row=i+2, column=0, sticky="ew")
+            group.columnconfigure(0, weight=1)
+        settings = self.groups[0]
+        self.exportify_button = self.button(settings, "Exportify guide", lambda: ExportifyDialog(self))
+        self.exportify_button.grid(sticky="ew", pady=(0, 10))
         self.label(settings, "Track list", bold=True).grid(sticky="w")
         self.label(settings, variable=self.file_text, color=MUTED, wraplength=260).grid(sticky="w", pady=(3, 7))
         file_actions = tk.Frame(settings, bg=PANEL)
@@ -126,15 +214,17 @@ class App:
         self.tabs.grid_remove()
         self.tabs.bind("<<ComboboxSelected>>", lambda _: self.load_tab())
 
+        settings = self.groups[1]
         self.label(settings, "Audio quality", bold=True).grid(sticky="w", pady=(6, 4))
         self.quality_input = ttk.Combobox(settings, textvariable=self.quality, values=tuple(QUALITY),
                                           state="readonly", font=(FONT, 10), width=28)
         self.quality_input.grid(sticky="ew", pady=(0, 16))
-        self.quality_input.bind("<<ComboboxSelected>>", lambda _: self.load_checkpoint())
+        self.quality_input.bind("<<ComboboxSelected>>", lambda _: self.change_quality())
         self.label(settings, "Save audio to", bold=True).grid(sticky="w")
         self.label(settings, variable=self.folder_text, color=MUTED, wraplength=260).grid(sticky="w", pady=(3, 7))
         self.folder_button = self.button(settings, "Choose folder", self.choose_folder)
         self.folder_button.grid(sticky="w", pady=(0, 16))
+        settings = self.groups[2]
         tk.Frame(settings, bg=LINE, height=1).grid(sticky="ew", pady=(0, 12))
         self.label(settings, "Download tracks you’re authorized to save.", 9, color=MUTED,
                    wraplength=250).grid(sticky="w", pady=(0, 10))
@@ -147,7 +237,17 @@ class App:
         self.matches_button = self.button(settings, "Review matches (0)", self.review_matches, enabled=False)
         self.matches_button.grid(sticky="ew", pady=(8, 0))
 
-        right = tk.Frame(body, bg=BLACK)
+        self.verify_button = self.button(settings, "Verify downloads (0)", self.verify_downloads, enabled=False)
+        self.verify_button.grid(sticky="ew", pady=(6, 0))
+        self.cancel_button = self.button(settings, "Cancel batch", self.cancel, enabled=False)
+        self.cancel_button.grid(sticky="ew", pady=(6, 0))
+        self.cancel_button.grid_remove()
+        self.nav = tk.Frame(self.sidebar, bg=PANEL)
+        self.nav.grid(row=5, sticky="ew", pady=(16, 0))
+        self.back_button = self.button(self.nav, "Back", lambda: self.move_step(-1))
+        self.next_button = self.button(self.nav, "Next", lambda: self.move_step(1), primary=True)
+
+        self.right = right = tk.Frame(body, bg=BLACK)
         right.grid(row=0, column=1, sticky="nsew")
         progress = self.block(right)
         progress.pack(fill="x", pady=(0, 13))
@@ -299,11 +399,16 @@ class App:
 
         self.button(dialog, "Apply columns", save, primary=True).grid(row=len(FIELDS), column=1, sticky="e", pady=(10, 0))
 
+    def change_quality(self):
+        self.save_preferences()
+        self.load_checkpoint()
+
     def choose_folder(self):
         folder = filedialog.askdirectory(parent=self.root, initialdir=str(self.folder if self.folder.is_dir() else Path.home()))
         if folder:
             self.folder = Path(folder)
             self.folder_text.set(folder)
+            self.save_preferences()
             self.load_checkpoint()
 
     def load_checkpoint(self):
@@ -314,6 +419,8 @@ class App:
         if self.tracks:
             self.status.set("Ready to resume" if self.results else "Ready to search")
             self.current.set("Search for matches or review saved matches before downloading.")
+            if self.verification_rows():
+                self.current.set("Some saved tracks may differ. Open Verify downloads to check them.")
         elif self.file:
             self.status.set("Check spreadsheet columns")
             self.current.set("Choose the worksheet and map its track title and artist columns.")
@@ -417,7 +524,8 @@ class App:
                     messagebox.showerror("Could not change quality", short_error(exc), parent=dialog)
                     return
                 self.quality.set(new_quality)
-                self.load_checkpoint()
+                self.change_quality()
+                self.layout()
             dialog.destroy()
             self.start({row: matches[row].selected for row in matches if row in chosen})
 
@@ -431,6 +539,16 @@ class App:
         table.bind("<space>", lambda _: toggle(table.focus()))
         picker.bind("<<ComboboxSelected>>", lambda _: refresh())
         refresh()
+
+    def verification_rows(self):
+        return {row: result for row, result in self.results.items()
+                if row in self.indexed and result.status == "Downloaded" and result.selected
+                and result.selected.confidence == "likely" and not result.verified}
+
+    def verify_downloads(self):
+        rows = self.verification_rows()
+        if rows and not self.running:
+            VerificationDialog(self, rows)
 
     def attention(self):
         return {row: result for row, result in self.results.items() if result.status not in {"Downloaded", "Matched"}}
@@ -507,7 +625,23 @@ class App:
         matched = len(self.matched_tracks())
         self.matches_button.configure(state="normal" if idle and matched else "disabled",
                                       text=f"Review matches ({matched:,})")
-        self.pause_button.configure(state="normal" if self.running and not self.stop.is_set() else "disabled")
+        active = self.running and not self.stop.is_set()
+        self.mode_picker.configure(state="readonly" if idle else "disabled")
+        self.next_button.configure(state="normal" if idle and self.tracks else "disabled")
+        self.back_button.configure(state="normal" if idle else "disabled")
+        self.pause_button.configure(state="normal" if active else "disabled",
+                                    text="Resume" if self.paused.is_set() else "Pause")
+        self.cancel_button.configure(state="normal" if active else "disabled")
+        if self.running:
+            self.cancel_button.grid()
+        else:
+            self.cancel_button.grid_remove()
+        count = len(self.verification_rows())
+        self.verify_button.configure(text=f"Verify downloads ({count:,})", state="normal" if count and idle else "disabled")
+        if count:
+            self.verify_button.grid()
+        else:
+            self.verify_button.grid_remove()
         candidate = self.current_candidate()
         candidate_state = "normal" if idle and candidate else "disabled"
         self.preview_button.configure(state="normal" if candidate else "disabled")
@@ -567,6 +701,7 @@ class App:
             search_only = retry is None and not queued_only
         self.running = True
         self.stop.clear()
+        self.paused.clear()
         self.controls()
         state = Checkpoint(self.session_key)
         tracks, folder, quality = list(self.tracks), self.folder, self.quality.get()
@@ -591,9 +726,9 @@ class App:
                         emit("loaded", latest)
                     requests = queued_candidates(latest) if queued_only else retry
                     run_batch(tracks, folder, quality, state, latest, emit, self.stop, requests,
-                              search_only=search_only)
+                              service=Service(self.stop, self.paused, lambda: emit("paused", None)), search_only=search_only)
             except Cancelled:
-                emit("finished", "Paused")
+                emit("finished", "Cancelled")
             except Exception as exc:
                 emit("error", short_error(exc))
             else:
@@ -602,14 +737,27 @@ class App:
         threading.Thread(target=worker, name="downloader-batch", daemon=True).start()
 
     def pause(self):
+        if self.paused.is_set():
+            self.paused.clear()
+            self.status.set(self.previous_status)
+            self.current.set(self.previous_detail)
+        else:
+            self.paused.set()
+            self.previous_status, self.previous_detail = self.status.get(), self.current.get()
+            self.status.set("Pause requested")
+            self.current.set("Waiting at the next safe point. Resume keeps your selection.")
+        self.controls()
+
+    def cancel(self):
         self.stop.set()
-        self.status.set("Pausing…")
+        self.paused.clear()
+        self.status.set("Cancelling…")
         self.controls()
 
     def close(self):
         if self.running:
             self.closing = True
-            self.pause()
+            self.cancel()
         else:
             self.root.destroy()
 
@@ -627,7 +775,10 @@ class App:
             elif kind == "loaded":
                 self.results = value
                 dirty = True
-            elif kind == "progress" and not self.stop.is_set():
+            elif kind == "paused" and self.paused.is_set():
+                self.status.set("Paused")
+                self.current.set("Resume this batch or cancel to keep only completed files.")
+            elif kind == "progress" and not self.stop.is_set() and not self.paused.is_set():
                 stage, number, total, track, fraction, detail = value
                 self.status.set(f"{stage} · {number:,} / {total:,}")
                 self.current.set(f"{track} · {detail}" if detail else track)
@@ -638,6 +789,7 @@ class App:
                     self.file_bar["value"] = (fraction or 0) * 100
             elif kind in {"error", "finished"}:
                 self.running = False
+                self.paused.clear()
                 self.file_bar.pack_forget()
                 if self.closing:
                     self.root.destroy()
@@ -662,9 +814,12 @@ class App:
                     else:
                         self.current.set("All tracks in this batch are downloaded.")
                 elif kind == "finished":
-                    self.current.set("Progress saved. Use Review matches or Download queued to continue.")
+                    self.current.set("Completed files and saved matches kept. No further tracks will start.")
                 else:
                     self.current.set(value)
+                verify = len(self.verification_rows())
+                if verify and value in ("Batch complete", "Cancelled"):
+                    self.current.set(f"{verify:,} likely matches saved. Check them in Verify downloads.")
                 dirty = True
         if dirty:
             self.refresh_results()

@@ -58,6 +58,7 @@ class Result:
     selected: Candidate | None = None
     file: str = ""
     preferred: Candidate | None = None
+    verified: bool = False
 
 
 def queued_candidates(results):
@@ -82,7 +83,7 @@ class Checkpoint:
                 int(row): Result(
                     item["status"], item["reason"], [Candidate(**candidate) for candidate in item["candidates"]],
                     Candidate(**item["selected"]) if item["selected"] else None, item["file"],
-                    Candidate(**item["preferred"]) if item.get("preferred") else None,
+                    Candidate(**item["preferred"]) if item.get("preferred") else None, item.get("verified", False),
                 )
                 for row, item in raw.items()
             }
@@ -117,6 +118,15 @@ class Checkpoint:
             finally:
                 temporary.unlink(missing_ok=True)
 
+    def mark_verified(self, rows):
+        with self.lock():
+            results = self.load()
+            for row, original in rows.items():
+                if results.get(row) == original and original.status == "Downloaded":
+                    results[row] = replace(original, verified=True)
+            self.save(results)
+            return results
+
     def set_preferred(self, row, candidate):
         with self.lock():
             results = self.load()
@@ -149,12 +159,20 @@ def ffmpeg_path():
 
 
 class Service:
-    def __init__(self, stop=None):
+    def __init__(self, stop=None, paused=None, on_pause=None):
+        self.on_pause = on_pause
+        self.paused = paused
         self.stop = stop or threading.Event()
         self.node = executable("node")
         self.ffmpeg = ffmpeg_path()
 
     def check(self):
+        # Cooperate at request and transfer boundaries without unwinding the active job.
+        if self.paused is not None and self.paused.is_set() and self.on_pause:
+            self.on_pause()
+        while self.paused is not None and self.paused.is_set():
+            if self.stop.wait(.1):
+                raise Cancelled()
         if self.stop.is_set():
             raise Cancelled()
 
@@ -308,8 +326,20 @@ def run_batch(tracks, folder, quality, checkpoint, results, notify, stop, retry=
         notify("progress", ("Searching YouTube", number, len(rows), track.display, None, ""))
         if old and old.selected:
             continue
-        if old and retry is None and old.status not in {"Search failed"}:
-            continue
+        if old and retry is None and old.status != "Search failed":
+            # Upgrade pre-confidence reviews once, preserving manually queued choices.
+            if old.status != "Review match" or not any(c.confidence == "legacy" for c in old.candidates):
+                continue
+            # Legacy checkpoints have incomplete metadata. Recheck competing uploads
+            # with the current rules and refresh the search if none qualify.
+            cached = rank_candidates(track, [
+                dict(id=c.id, title=c.title, channel=c.channel, duration=c.seconds)
+                for c in old.candidates if c.eligible
+            ])
+            previous = best_match(cached)
+            if previous:
+                update(row, Result("Matched", candidates=old.candidates, selected=previous))
+                continue
         if not track.title or not track.artist:
             update(row, Result("Missing metadata", "The spreadsheet row needs both a track title and an artist."))
             continue
@@ -319,11 +349,12 @@ def run_batch(tracks, folder, quality, checkpoint, results, notify, stop, retry=
             service.check()
             update(row, Result("Search failed", short_error(exc)))
             continue
+        service.check()
         selected = best_match(candidates)
         if selected:
             update(row, Result("Matched", candidates=candidates, selected=selected))
         elif candidates:
-            update(row, Result("Review match", "No single candidate met the recording and version checks.", candidates))
+            update(row, Result("Review match", "Check the artist, title, version or runtime before choosing.", candidates))
         else:
             update(row, Result("No match", "YouTube returned no usable video candidates."))
 

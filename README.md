@@ -60,6 +60,16 @@ The algorithm adapts the two-song experiment from the local Taste Finder noteboo
 
 </details>
 
+## Choose your layout
+
+The mode selector sits beside **Taste Finder**. **Beginner** guides you through three screens.
+
+1. Open the Exportify guide or a file, check the worksheet and map columns as needed.
+2. Choose audio quality and the output folder.
+3. Search, choose which tracks to save and manage the batch. **Back** lets you change settings while idle.
+
+**Advanced** shows all three groups together. The app remembers your mode, quality and destination in `%LOCALAPPDATA%\Downloader\preferences.json`. Switching views keeps your current batch.
+
 ## Visual walkthrough
 
 The screenshots show illustrative search and download results. The sample demonstrates spreadsheet structure. The walkthrough images are from an earlier build and show the previous app branding.
@@ -78,7 +88,7 @@ Song List Downloader recognizes common headers such as `Track Name` and `Artist 
 
 ### 3. Choose quality and an output folder
 
-Select an audio option, click **Choose folder**, then click **Search tracks**. You can also use the default `Music\Downloaded-list` folder under your Windows user profile.
+Select an audio option, click **Choose folder**, then advance to the batch screen and click **Search tracks**. You can also use the default `Music\Downloaded-list` folder under your Windows user profile.
 
 | Audio option | What it saves |
 | --- | --- |
@@ -100,7 +110,7 @@ The **Searching YouTube** counter covers the rows in the batch. The line underne
 
 ### 5. Follow downloads or pause the batch
 
-Once search finishes, **Downloading** counts the matched rows queued for download. The second progress bar shows the current file when its size is known. Use **Pause** to stop and save your place. A search or download already in progress can take time to stop.
+**Pause** keeps the active batch and selection in memory. A pending network call or conversion can finish before the app displays **Paused**. Click **Resume** to continue. **Cancel batch** also works while paused. It discards the unfinished transfer and retains completed files and saved matches. Closing a running batch has the same effect.
 
 To resume after closing the app, reopen the same track list and select the same quality and output folder. Click **Continue search** to finish searching or **Review matches** to choose tracks already found. Song List Downloader skips completed files it can still find.
 
@@ -113,6 +123,12 @@ When search finishes, check the tracks you want. **Select all** and **Clear sele
 Click **Download selected** to start. Where the source reports a time estimate, download progress shows how much time remains for the current track. Audio conversion has its own status.
 
 ### 6. Review anything that needs attention
+
+**Review matches** lets you choose songs with checkboxes. Several good uploads of the same recording no longer force you to choose a video. Strong matches take priority. Likely matches with minor metadata or timing differences stay selected too.
+
+After downloading, **Verify downloads** lists only likely matches that still need a check. Compare the filename, candidate and match details, then use **Mark verified** to clear a track from this list. Verification is saved with the batch. **Needs attention** handles missing, conflicting and failed matches separately.
+
+For batches created before this change, click **Continue search** to reassess old review rows. This preserves queued choices and completed files.
 
 1. Select a row in **Needs attention**, choose a candidate, and click **Open candidate** if you want to compare the recording on YouTube.
 2. Click **Save choice** and move on to the next row. To change a choice, select another candidate and save it. To unqueue the row, select its saved candidate and click **Remove choice**.
@@ -140,7 +156,7 @@ See the [example CSV](examples/sample_tracks.csv) for the expected headers. You 
 <summary>How matching, privacy, and resume work</summary>
 
 - Song List Downloader sends the title and artist, and sometimes the album, to YouTube as search terms. It parses the spreadsheet locally.
-- Runtime, official or label audio, and release metadata help rank candidates. A known version or release conflict can prevent an automatic match. Close results are left for review. An ISRC is useful when the candidate metadata includes the same recording code.
+- Runtime, official or label audio, and release metadata help rank candidates. A known version or release conflict can prevent an automatic match. Eligible results are ranked by confidence and then score. An ISRC is useful when the candidate metadata includes the same recording code.
 - Local checkpoints in `%LOCALAPPDATA%\Downloader\sessions` store track candidates, statuses, and output paths. A checkpoint is identified by the parsed rows, chosen quality, and destination. Changes to those inputs can start a separate batch.
 - Use Song List Downloader with audio you’re authorized to download. YouTube availability and supported formats may vary by video, region, and time. [YouTube Terms of Service](https://www.youtube.com/t/terms)
 
