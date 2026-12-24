@@ -38,6 +38,8 @@ To bring over Liked Songs or a playlist, use [Exportify](https://exportify.net/)
 4. Return to the guide, click **Open exported CSV** and choose your file. Check the track count. If needed, use **Map columns** to assign the title and artist.
 5. Choose **Taste Finder** to explore the list locally, or choose an output folder and quality and click **Search tracks**. Review matches before downloading.
 
+![Exportify guide with steps to save a playlist and open the exported CSV](docs/screenshots/exportify-guide.png)
+
 > [!TIP]
 > If the browser does not open, visit [exportify.net](https://exportify.net/) manually. You can also close the guide and use **Open file** later. Exportify is a separate service and may change its availability or the columns it provides.
 
@@ -46,6 +48,8 @@ To bring over Liked Songs or a playlist, use [Exportify](https://exportify.net/)
 1. Open a CSV or Excel workbook and select a worksheet. Use **Map columns** if the title or artist headings differ. You can also open **Taste Finder** first and pick a local file.
 2. Check the top artists, genres, release decades and medians. Each recording contributes one credit split among its artists, and one split among its genres. Duplicate recordings count once in the summary. Your download rows stay unchanged.
 3. Pick two different songs. Type part of a title or artist and open the dropdown to filter it. Click **Find songs** to see up to ten other recordings from the same file. Select a result for its distance to each song and the fields used.
+
+![Taste Finder showing artist, genre and decade charts and two suggested songs](docs/screenshots/taste-finder.png)
 
 **Lower distance** means a closer match to both songs. **Coverage** measures how much of the two songs' shared metadata the candidate has. Neither number predicts the chance that you will like a song.
 
@@ -72,13 +76,13 @@ The mode selector sits beside **Taste Finder**. **Beginner** guides you through 
 
 ## Visual walkthrough
 
-The screenshots show illustrative search and download results. The sample demonstrates spreadsheet structure. The walkthrough images are from an earlier build and show the previous app branding.
+These screenshots show Song List Downloader v0.4.0 in Beginner mode. The four songs and the search and download results are simulated.
 
 ### 1. Open a spreadsheet
 
 Click **Open file**, then pick a `.csv` or `.xlsx` from wherever you saved it. For a workbook with several sheets, use the worksheet dropdown to choose the track list. Check the imported track count at the top right.
 
-![Song List Downloader ready to import, with Open file in the Batch setup panel and the track count in the header](docs/screenshots/01-open-file.png)
+![Song List Downloader in Beginner mode with Exportify guide, Open file and Map columns](docs/screenshots/01-open-file.png)
 
 ### 2. Check the column mapping
 
@@ -100,13 +104,21 @@ Select an audio option, click **Choose folder**, then advance to the batch scree
 > [!TIP]
 > Choose **Best available** to preserve the source encoding. A higher MP3 bitrate cannot recover detail missing from the source.
 
-![Batch setup with a four-track CSV loaded, 192 kbps MP3 selected, and the output folder and Start batch button visible](docs/screenshots/03-quality-and-folder.png)
+![Audio settings with MP3 at 192 kbps, the destination folder and Next: Run batch](docs/screenshots/03-quality-and-folder.png)
 
 ### 4. Follow the search
 
 The **Searching YouTube** counter covers the rows in the batch. The line underneath shows the track being checked. Song List Downloader compares candidates using signals such as title, artist, runtime, version, and release metadata.
 
 ![Progress panel showing Searching YouTube, track 3 of 4](docs/screenshots/04-searching.png)
+
+#### Select matched tracks and start downloads
+
+When search finishes, check the tracks you want. **Select all** and **Clear selection** work on the entire match list. The MP3 estimate updates when you change the selection or bitrate and describes finished files. Tracks without a known duration are excluded from the estimate. **Best available** depends on the source format and has no advance size estimate.
+
+![Two checked tracks and an estimated 10.1 MB of finished MP3 audio](docs/screenshots/select-matches.png)
+
+Click **Download selected** to start. Where the source reports a time estimate, download progress shows how much time remains for the current track. Audio conversion has its own status.
 
 ### 5. Follow downloads or pause the batch
 
@@ -115,12 +127,6 @@ The **Searching YouTube** counter covers the rows in the batch. The line underne
 To resume after closing the app, reopen the same track list and select the same quality and output folder. Click **Continue search** to finish searching or **Review matches** to choose tracks already found. Song List Downloader skips completed files it can still find.
 
 ![Download progress for the second matched track, with separate batch and current-file bars](docs/screenshots/05-downloading.png)
-
-### Select matched tracks and start downloads
-
-When search finishes, check the tracks you want. **Select all** and **Clear selection** work on the entire match list. The MP3 estimate updates when you change the selection or bitrate and describes finished files. Tracks without a known duration are excluded from the estimate. **Best available** depends on the source format and has no advance size estimate.
-
-Click **Download selected** to start. Where the source reports a time estimate, download progress shows how much time remains for the current track. Audio conversion has its own status.
 
 ### 6. Review anything that needs attention
 
